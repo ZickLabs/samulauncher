@@ -1,13 +1,14 @@
 {
   "name": "samulauncher",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "SamuLauncher - launcher de Minecraft com Fabric, Quilt, Forge e NeoForge",
   "author": "Samu",
   "license": "MIT",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis",
+    "dist": "electron-builder --win nsis-web",
+    "dist-full": "electron-builder --win nsis",
     "dist-portable": "electron-builder --win portable"
   },
   "dependencies": {
@@ -46,7 +47,7 @@
     "win": {
       "target": [
         {
-          "target": "nsis",
+          "target": "nsis-web",
           "arch": [
             "x64"
           ]
