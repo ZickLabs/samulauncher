@@ -42,6 +42,17 @@ O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. V
 - **Atualização automática** — ao abrir, o launcher verifica se há uma versão nova e se atualiza sozinho.
 - **Console integrado** — acompanhe downloads, logs do jogo e mensagens de erro em tempo real.
 
+## Capturas
+
+<p align="center">
+  <img src="docs/home.png" width="49%" alt="Tela inicial do SamuLauncher" />
+  <img src="docs/instances.png" width="49%" alt="Tela de instâncias do SamuLauncher" />
+</p>
+<p align="center">
+  <img src="docs/mods.png" width="49%" alt="Busca de mods no Modrinth e CurseForge" />
+  <img src="docs/icons.png" width="49%" alt="Ícones de instância e criação de instância" />
+</p>
+
 ## Como instalar mods
 
 1. Vá em **Mods** e escolha a instância de destino.
