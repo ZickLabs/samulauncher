@@ -1,0 +1,86 @@
+<p align="center">
+  <img src="src/renderer/assets/logo.png" width="132" alt="Logo do SamuLauncher" />
+</p>
+
+<h1 align="center">SamuLauncher</h1>
+
+<p align="center">
+  Um launcher de Minecraft bonito, leve e sem complicação.<br />
+  Instale versões, mod loaders e mods em poucos cliques — o resto o launcher resolve.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ZickLabs/samulauncher/releases/latest">
+    <img src="https://img.shields.io/badge/baixar-Windows%2010%2F11-4ade80?style=for-the-badge&logo=windows&logoColor=04150b" alt="Baixar para Windows" />
+  </a>
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.2.0-38bdf8?style=for-the-badge" alt="Versão 1.2.0" />
+  <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-93a8a0?style=for-the-badge" alt="Licença MIT" />
+</p>
+
+---
+
+## Baixar e jogar
+
+1. Baixe o instalador na página de **[Releases](https://github.com/ZickLabs/samulauncher/releases/latest)**.
+2. Execute `SamuLauncher-Setup-1.2.0.exe` e conclua a instalação.
+3. Abra o SamuLauncher, crie sua conta offline e escolha a versão do Minecraft.
+4. Clique em **JOGAR**.
+
+O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. Você não precisa instalar Java nem configurar pastas manualmente.
+
+> Requisitos: Windows 10 ou 11, 64 bits. Conexão com a internet na primeira instalação de cada versão.
+
+## O que o SamuLauncher faz
+
+- **Instâncias separadas** — cada mundo/modpack tem sua própria pasta de saves, mods e configurações.
+- **Fabric, Forge, NeoForge e Quilt** — instale o mod loader direto pela interface.
+- **Mods, modpacks, resource packs e shaders** — busca no **Modrinth** e no **CurseForge** sem sair do launcher.
+- **Dependências automáticas** — ao instalar um mod, as dependências obrigatórias são baixadas junto, na versão compatível com a sua instância.
+- **Skins com preview 3D** — envie seu PNG e veja o resultado antes de entrar no jogo.
+- **Contas offline** — perfis locais com nick e UUID próprios.
+- **Visual animado** — fundo aurora, temas de cor e interface em vidro, com modo de desempenho para PCs mais fracos.
+- **Atualização automática** — ao abrir, o launcher verifica se há uma versão nova e se atualiza sozinho.
+- **Console integrado** — acompanhe downloads, logs do jogo e mensagens de erro em tempo real.
+
+## Como instalar mods
+
+1. Vá em **Mods** e escolha a instância de destino.
+2. Busque o mod pelo nome (Modrinth ou CurseForge).
+3. Clique em **Instalar** e escolha a versão compatível.
+4. Se o mod precisar de outros mods, o launcher baixa as dependências automaticamente e mostra o progresso de cada arquivo.
+
+## Atualizações
+
+O SamuLauncher consulta este repositório a cada inicialização. Quando existe uma versão mais nova:
+
+1. o instalador é baixado em segundo plano;
+2. o launcher avisa que vai reiniciar;
+3. a nova versão é aplicada automaticamente.
+
+Suas instâncias, contas, skins e configurações ficam em `%APPDATA%\.samulauncher` e são preservadas.
+
+## Código-fonte
+
+Este repositório inclui o código completo do aplicativo, em [`src/`](src/), para transparência e para quem quiser contribuir.
+
+```powershell
+npm install
+npm start        # abre em modo desenvolvimento
+npm run dist     # gera o instalador NSIS em dist/
+```
+
+Principais pastas:
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `src/core/` | downloads, versões, Java, loaders, contas, skins, mods e atualizações |
+| `src/renderer/` | interface (HTML, CSS e JavaScript) |
+| `assets/` | ícone do aplicativo usado no build |
+
+## Aviso
+
+SamuLauncher é um projeto independente e não é afiliado à Mojang Studios nem à Microsoft. Minecraft é uma marca da Mojang Studios. Mods, modpacks, resource packs e shaders pertencem aos seus respectivos autores.
+
+## Licença
+
+Distribuído sob a licença **MIT**. Veja [LICENSE](LICENSE).
