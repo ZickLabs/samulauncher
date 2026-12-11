@@ -291,7 +291,7 @@ async function refreshLaunchSelects() {
           const o = document.createElement('option');
           o.value = 'instance:' + inst.id;
           const loader = inst.loader ? ' · ' + (LOADER_LABEL[inst.loader] || inst.loader) : '';
-          o.textContent = `${inst.icon || ''} ${inst.name} — ${inst.baseGame || inst.versionId}${loader}`.trim();
+          o.textContent = `${inst.name} — ${inst.baseGame || inst.versionId}${loader}`.trim();
           group.appendChild(o);
         }
         vSel.appendChild(group);
@@ -2216,14 +2216,14 @@ async function refreshModsInstances() {
   const select = $('#mods-instance');
   if (select) {
     select.innerHTML = modsState.instances.length
-      ? modsState.instances.map(i => `<option value="${esc(i.id)}">${esc((i.icon || '') + ' ' + (i.name || 'Instância'))} — ${esc(modsGameLabel(i))}</option>`).join('')
+      ? modsState.instances.map(i => `<option value="${esc(i.id)}">${esc(i.name || 'Instância')} — ${esc(modsGameLabel(i))}</option>`).join('')
       : '<option value="">Nenhuma instância criada</option>';
     select.value = modsState.instanceId || '';
     select.disabled = !modsState.instances.length;
   }
   const modalSelect = $('#mods-modal-instance');
   if (modalSelect && !modalSelect.closest('.hidden')) {
-    modalSelect.innerHTML = modsState.instances.map(i => `<option value="${esc(i.id)}">${esc((i.icon || '') + ' ' + (i.name || 'Instância'))} — ${esc(modsGameLabel(i))}</option>`).join('');
+    modalSelect.innerHTML = modsState.instances.map(i => `<option value="${esc(i.id)}">${esc(i.name || 'Instância')} — ${esc(modsGameLabel(i))}</option>`).join('');
     if (modsState.instanceId) modalSelect.value = modsState.instanceId;
   }
   renderModsFilterState();
@@ -2371,7 +2371,7 @@ function populateModsModalInstances() {
     return;
   }
   select.disabled = false;
-  select.innerHTML = modsState.instances.map(i => `<option value="${esc(i.id)}">${esc((i.icon || '') + ' ' + (i.name || 'Instância'))} — ${esc(modsGameLabel(i))}</option>`).join('');
+  select.innerHTML = modsState.instances.map(i => `<option value="${esc(i.id)}">${esc(i.name || 'Instância')} — ${esc(modsGameLabel(i))}</option>`).join('');
   select.value = modsState.instanceId || modsState.instances[0].id;
 }
 
