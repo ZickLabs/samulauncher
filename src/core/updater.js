@@ -1,5 +1,5 @@
-﻿// SamuLauncher - atualizador automÃ¡tico (GitHub Releases + electron-updater).
-// Verifica uma nova versÃ£o ao abrir o launcher, baixa o instalador e reinicia.
+﻿// SamuLauncher - atualizador automático (GitHub Releases + electron-updater).
+// Verifica uma nova versão ao abrir o launcher, baixa o instalador e reinicia.
 const { app } = require('electron');
 
 let autoUpdater = null;
@@ -18,12 +18,12 @@ function setStatus(patch) {
 function friendlyError(err) {
   const raw = String((err && err.message) || err || '');
   if (/net::|ENOTFOUND|ECONN|ETIMEDOUT|socket hang up/i.test(raw)) {
-    return 'Sem conexÃ£o com o GitHub. A verificaÃ§Ã£o serÃ¡ tentada novamente na prÃ³xima abertura.';
+    return 'Sem conexão com o GitHub. A verificação será tentada novamente na próxima abertura.';
   }
   if (/404|latest\.yml/i.test(raw)) {
-    return 'Release de atualizaÃ§Ã£o nÃ£o encontrada no repositÃ³rio.';
+    return 'Release de atualização não encontrada no repositório.';
   }
-  return raw.slice(0, 220) || 'Falha ao verificar atualizaÃ§Ãµes.';
+  return raw.slice(0, 220) || 'Falha ao verificar atualizações.';
 }
 
 function initUpdater(options = {}) {
@@ -33,14 +33,14 @@ function initUpdater(options = {}) {
   isGameRunning = typeof options.isGameRunning === 'function' ? options.isGameRunning : () => false;
 
   if (!app.isPackaged) {
-    setStatus({ state: 'disabled', message: 'AtualizaÃ§Ãµes automÃ¡ticas disponÃ­veis apenas na versÃ£o instalada.' });
+    setStatus({ state: 'disabled', message: 'Atualizações automáticas disponíveis apenas na versão instalada.' });
     return getUpdateStatus();
   }
 
   try {
     ({ autoUpdater } = require('electron-updater'));
   } catch (err) {
-    setStatus({ state: 'error', message: 'Atualizador indisponÃ­vel: ' + friendlyError(err) });
+    setStatus({ state: 'error', message: 'Atualizador indisponível: ' + friendlyError(err) });
     log('[updater] electron-updater ausente: ' + ((err && err.message) || err));
     return getUpdateStatus();
   }
@@ -56,15 +56,15 @@ function initUpdater(options = {}) {
   };
 
   autoUpdater.on('checking-for-update', () => {
-    setStatus({ state: 'checking', message: 'Buscando novas versÃµes...' });
+    setStatus({ state: 'checking', message: 'Buscando novas versões...' });
   });
 
   autoUpdater.on('update-available', (info) => {
-    setStatus({ state: 'available', version: info && info.version, message: 'Nova versÃ£o encontrada. Baixando...' });
+    setStatus({ state: 'available', version: info && info.version, message: 'Nova versão encontrada. Baixando...' });
   });
 
   autoUpdater.on('update-not-available', () => {
-    setStatus({ state: 'current', version: app.getVersion(), message: 'VocÃª estÃ¡ na versÃ£o mais recente.' });
+    setStatus({ state: 'current', version: app.getVersion(), message: 'Você está na versão mais recente.' });
   });
 
   autoUpdater.on('download-progress', (p) => {
@@ -79,16 +79,16 @@ function initUpdater(options = {}) {
 
   autoUpdater.on('update-downloaded', (info) => {
     setStatus({ state: 'ready', version: info && info.version, percent: 100 });
-    log('[updater] atualizaÃ§Ã£o baixada: v' + ((info && info.version) || '?'));
+    log('[updater] atualização baixada: v' + ((info && info.version) || '?'));
     const tryInstall = () => {
       if (isGameRunning()) {
-        // NÃ£o fecha o launcher no meio de uma partida; tenta de novo em seguida.
+        // Não fecha o launcher no meio de uma partida; tenta de novo em seguida.
         installTimer = setTimeout(tryInstall, 20000);
         setStatus({ state: 'ready', version: info && info.version, waiting: true });
         return;
       }
       try {
-        log('[updater] reiniciando para instalar a atualizaÃ§Ã£o...');
+        log('[updater] reiniciando para instalar a atualização...');
         autoUpdater.quitAndInstall(true, true);
       } catch (err) {
         log('[updater] falha ao instalar: ' + ((err && err.message) || err));
@@ -113,10 +113,10 @@ function initUpdater(options = {}) {
 async function checkForUpdates() {
   if (!ready) return getUpdateStatus();
   try {
-    setStatus({ state: 'checking', message: 'Buscando novas versÃµes...' });
+    setStatus({ state: 'checking', message: 'Buscando novas versões...' });
     await autoUpdater.checkForUpdates();
   } catch (err) {
-    log('[updater] verificaÃ§Ã£o falhou: ' + ((err && err.message) || err));
+    log('[updater] verificação falhou: ' + ((err && err.message) || err));
     setStatus({ state: 'error', message: friendlyError(err) });
   }
   return getUpdateStatus();
@@ -127,4 +127,3 @@ function getUpdateStatus() {
 }
 
 module.exports = { initUpdater, checkForUpdates, getUpdateStatus };
-

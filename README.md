@@ -70,6 +70,8 @@ O SamuLauncher consulta este repositório a cada inicialização. Quando existe 
 
 Suas instâncias, contas, skins e configurações ficam em `%APPDATA%\.samulauncher` e são preservadas.
 
+> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.2.0 manualmente uma única vez. A partir dela, as próximas versões são baixadas e aplicadas automaticamente.
+
 ## Código-fonte
 
 Este repositório inclui o código completo do aplicativo, em [`src/`](src/), para transparência e para quem quiser contribuir.
