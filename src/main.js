@@ -26,8 +26,11 @@ const { InstanceStore, cleanName } = require('./core/instances');
 const { ModsService } = require('./core/mods');
 const { recommendResolution } = require('./core/resolution');
 const updater = require('./core/updater');
+const { DiscordPresence, CLIENT_ID: DISCORD_CLIENT_ID } = require('./core/rpc');
 
 let win = null;
+let RPC = null;
+let discordRetryTimer = null;
 
 // Uma instância só: duas janelas abertas podem disputar accounts.json/settings.json e
 // iniciar dois jogos ao mesmo tempo.
@@ -68,7 +71,63 @@ function normalizeSettings(input) {
   out.installDir = out.installDir ? String(out.installDir) : null;
   out.theme = THEME_IDS.has(String(out.theme || '').toLowerCase()) ? String(out.theme).toLowerCase() : 'esmeralda';
   out.performanceMode = PERF_MODES.has(String(out.performanceMode || '').toLowerCase()) ? String(out.performanceMode).toLowerCase() : 'auto';
+  out.discordRpc = ['on', 'ask', 'off'].includes(String(out.discordRpc || '').toLowerCase()) ? String(out.discordRpc).toLowerCase() : 'ask';
   return out;
+}
+
+// ---- Discord Rich Presence (preferência + conexão automática) ----
+function saveDiscordPreference(value) {
+  const pref = ['on', 'ask', 'off'].includes(String(value || '').toLowerCase()) ? String(value).toLowerCase() : 'ask';
+  const next = normalizeSettings({ ...readSettings(), discordRpc: pref });
+  fs.mkdirSync(defaultRoot(), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
+  return pref;
+}
+
+function clearDiscordRetry() {
+  if (discordRetryTimer) { clearTimeout(discordRetryTimer); discordRetryTimer = null; }
+}
+
+function scheduleDiscordRetry() {
+  clearDiscordRetry();
+  if (!RPC || RPC.connected) return;
+  if (normalizeSettings(readSettings()).discordRpc !== 'on') return;
+  discordRetryTimer = setTimeout(async () => {
+    discordRetryTimer = null;
+    if (!RPC || RPC.connected) return;
+    if (normalizeSettings(readSettings()).discordRpc !== 'on') return;
+    try {
+      await RPC.connect();
+    } catch (err) {
+      bootLog('[discord] tentativa automática falhou: ' + ((err && err.message) || err));
+      scheduleDiscordRetry();
+    }
+  }, 30000);
+  if (discordRetryTimer.unref) discordRetryTimer.unref();
+}
+
+/** Leva o estado do jogo para o Rich Presence (parado = menu). */
+let rpcGameToken = 0;
+function syncDiscordGame(st) {
+  if (!RPC) return;
+  if (!st || !st.running) {
+    rpcGameToken++;
+    RPC.setGame(null);
+    return;
+  }
+  const token = ++rpcGameToken;
+  const base = { running: true, versionId: st.versionId, startedAt: Date.now() };
+  RPC.setGame(base);
+  if (!st.instanceId || !S) return;
+  Promise.resolve()
+    .then(async () => {
+      try {
+        const inst = await S.instances.get(st.instanceId);
+        if (token !== rpcGameToken || !inst) return;
+        RPC.setGame({ ...base, versionId: inst.baseGame || base.versionId, instanceName: inst.name, loader: inst.loader || null });
+      } catch { /* instância removida */ }
+    })
+    .catch(() => {});
 }
 function loadCustomRoot() {
   const s = readSettings();
@@ -102,7 +161,7 @@ function buildServices() {
   const skins = new SkinManager(root);
   const instances = new InstanceStore(root, { log: sendLog });
   const launcher = new GameLauncher({ root, log: sendLog, installer, getSettings: readSettings });
-  launcher.onChange((st) => sendToRenderer('samu:game-state', st));
+  launcher.onChange((st) => { sendToRenderer('samu:game-state', st); syncDiscordGame(st); });
   const skinServer = new SkinServer(root, sendLog);
   const mods = new ModsService({
     root,
@@ -165,6 +224,20 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.samu.samulauncher');
   loadCustomRoot();
   buildServices();
+  RPC = new DiscordPresence({
+    clientId: DISCORD_CLIENT_ID,
+    log: bootLog,
+    onStatus: (st) => {
+      sendToRenderer('samu:discord-status', st);
+      if (st && st.connected) clearDiscordRetry();
+      // Queda espontânea (Discord fechou): tenta reconectar se a preferência for automática.
+      if (st && !st.connected && !st.connecting && !st.lastError) {
+        try {
+          if (normalizeSettings(readSettings()).discordRpc === 'on') scheduleDiscordRetry();
+        } catch { /* ignora */ }
+      }
+    }
+  });
 
   /** O agente de skins só faz sentido em versões que usam authlib (1.6+). */
   function supportsSkinAgent(version) {
@@ -370,9 +443,10 @@ app.whenReady().then(() => {
   wire('settings:set', (input) => {
     if (S.launcher.getState().running) throw new Error('Feche o jogo antes de alterar as configurações.');
     if (busy) throw new Error('Aguarde a instalação terminar antes de alterar as configurações.');
+    const before = ROOT();
+    const beforePref = normalizeSettings(readSettings()).discordRpc;
     const next = normalizeSettings(input);
     const nextCustom = (next.installDir && isDirectory(next.installDir)) ? next.installDir : null;
-    const before = ROOT();
     if (S.mods && S.mods.hasActive() && (nextCustom || defaultRoot()) !== before) {
       throw new Error('Aguarde os downloads da aba Mods terminarem antes de trocar a pasta de instalação.');
     }
@@ -380,7 +454,50 @@ app.whenReady().then(() => {
     fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
     customRoot = nextCustom;
     if (ROOT() !== before) buildServices(); // nova pasta: recria os serviços na hora, sem reiniciar
+    if (next.discordRpc !== beforePref && RPC) {
+      if (next.discordRpc === 'on') {
+        RPC.connect().catch((err) => bootLog('[discord] ' + ((err && err.message) || err)));
+      } else {
+        clearDiscordRetry();
+        RPC.disconnect().catch(() => {});
+      }
+    }
     return next;
+  });
+
+  // ---- Discord Rich Presence ----
+  wire('rpc:status', () => RPC.status());
+  wire('rpc:connect', async () => {
+    const st = await RPC.connect();
+    saveDiscordPreference('on');
+    clearDiscordRetry();
+    return st;
+  });
+  wire('rpc:disconnect', async () => {
+    clearDiscordRetry();
+    saveDiscordPreference('off');
+    const st = await RPC.disconnect();
+    return st;
+  });
+  wire('rpc:preference', async (pref) => {
+    const value = saveDiscordPreference(pref);
+    clearDiscordRetry();
+    if (value === 'on') {
+      try {
+        await RPC.connect();
+      } catch (err) {
+        scheduleDiscordRetry();
+        return { preference: value, status: RPC.status(), error: String((err && err.message) || err) };
+      }
+    } else {
+      await RPC.disconnect();
+    }
+    return { preference: value, status: RPC.status() };
+  });
+  wire('rpc:set-tab', ({ tab } = {}) => { RPC.setTab(tab); return true; });
+  wire('rpc:open-discord', async () => {
+    try { await shell.openExternal('discord://'); } catch { await shell.openExternal('https://discord.com/app'); }
+    return true;
   });
   wire('paths:pickInstallDir', async () => {
     const r = await dialog.showOpenDialog(win, {
@@ -461,6 +578,19 @@ app.whenReady().then(() => {
     onStatus: (st) => sendToRenderer('samu:update-status', st),
     isGameRunning: () => !!(S && S.launcher && S.launcher.getState().running)
   });
+  // Preferência "conectar automaticamente": tenta assim que a janela abre e,
+  // se o Discord ainda não estiver aberto, tenta de novo a cada 30 s.
+  try {
+    if (normalizeSettings(readSettings()).discordRpc === 'on') {
+      setTimeout(() => {
+        if (!RPC || RPC.connected) return;
+        RPC.connect().catch((err) => {
+          bootLog('[discord] conexão automática falhou: ' + ((err && err.message) || err));
+          scheduleDiscordRetry();
+        });
+      }, 2200);
+    }
+  } catch { /* ignora */ }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
@@ -468,5 +598,7 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => { app.quit(); });
 
 app.on('will-quit', () => {
+  clearDiscordRetry();
+  try { if (RPC) RPC.destroy(); } catch { /* ignora */ }
   try { if (S && S.skinServer) S.skinServer.stop(); } catch { /* ignora */ }
 });

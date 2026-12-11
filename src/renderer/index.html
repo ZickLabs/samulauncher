@@ -837,6 +837,33 @@
           </div>
 
           <div class="panel">
+            <div class="panel-header panel-header-row">
+              <div>
+                <h3 class="panel-title">Discord</h3>
+                <p class="muted tiny">Mostre no seu perfil que voc&ecirc; est&aacute; usando o SamuLauncher.</p>
+              </div>
+              <span id="discord-status-badge" class="badge">Desconectado</span>
+            </div>
+            <div class="settings-form">
+              <p id="discord-status-text" class="muted small">Verificando o Discord...</p>
+              <div class="dir-actions">
+                <button id="btn-discord-connect" class="btn-secondary btn-small" type="button">Conectar ao Discord</button>
+                <button id="btn-discord-disconnect" class="btn-secondary btn-small hidden" type="button">Desconectar</button>
+                <button id="btn-discord-open" class="btn-secondary btn-small" type="button">Abrir Discord</button>
+              </div>
+              <div class="field">
+                <label class="field-label" for="set-discord">Status no Discord</label>
+                <select id="set-discord" class="input">
+                  <option value="on">Conectar automaticamente</option>
+                  <option value="ask" selected>Perguntar ao abrir</option>
+                  <option value="off">Desativado</option>
+                </select>
+                <span class="field-hint">O status "Jogando SamuLauncher" aparece enquanto o launcher estiver aberto.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
             <div class="panel-header">
               <div>
                 <h3 class="panel-title">Pastas</h3>
@@ -1030,6 +1057,39 @@
       </div>
       <div class="skin3d-dialog-body">
         <canvas id="skin-3d-canvas-large" class="skin3d-modal-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- DISCORD MODAL -->
+  <div id="discord-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="discord-modal-title">
+    <div class="modal-backdrop" data-close-discord></div>
+    <div class="modal-card discord-modal-card">
+      <div class="modal-header discord-modal-header">
+        <div class="discord-modal-brand">
+          <img src="assets/logo-small.png" alt="" class="discord-modal-logo" />
+          <div>
+            <h3 id="discord-modal-title" class="modal-title">Conecte seu Discord</h3>
+            <p class="modal-sub">Mostre para seus amigos que voc&ecirc; est&aacute; usando o SamuLauncher.</p>
+          </div>
+        </div>
+      </div>
+      <div class="discord-modal-body">
+        <div class="discord-modal-preview" aria-hidden="true">
+          <img src="assets/logo-small.png" alt="" class="discord-preview-avatar" />
+          <div class="discord-preview-info">
+            <strong>SamuLauncher</strong>
+            <span class="discord-preview-line"><i class="discord-preview-dot"></i> Jogando SamuLauncher</span>
+            <span class="discord-preview-detail">No menu inicial</span>
+          </div>
+        </div>
+        <p class="muted small">O Discord Desktop precisa estar aberto no seu PC. Voc&ecirc; pode desconectar quando quiser em <strong>Configura&ccedil;&otilde;es &rarr; Discord</strong>.</p>
+        <p id="discord-modal-status" class="discord-modal-status" aria-live="polite"></p>
+      </div>
+      <div class="modal-actions discord-modal-actions">
+        <button id="btn-discord-open-modal" class="btn-secondary" type="button">Abrir Discord</button>
+        <button id="btn-discord-later" class="btn-secondary" type="button">Agora n&atilde;o</button>
+        <button id="btn-discord-connect-modal" class="btn-primary" type="button">Conectar Discord</button>
       </div>
     </div>
   </div>

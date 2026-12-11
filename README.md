@@ -13,7 +13,7 @@
   <a href="https://github.com/ZickLabs/samulauncher/releases/latest">
     <img src="https://img.shields.io/badge/baixar-Windows%2010%2F11-4ade80?style=for-the-badge&logo=windows&logoColor=04150b" alt="Baixar para Windows" />
   </a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.1-38bdf8?style=for-the-badge" alt="Versão 1.3.1" />
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.2-38bdf8?style=for-the-badge" alt="Versão 1.3.2" />
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-93a8a0?style=for-the-badge" alt="Licença MIT" />
 </p>
 
@@ -22,7 +22,7 @@
 ## Baixar e jogar
 
 1. Baixe o instalador na página de **[Releases](https://github.com/ZickLabs/samulauncher/releases/latest)**.
-2. Execute `SamuLauncher-Setup-1.3.1.exe` e conclua a instalação. O Setup tem cerca de 1 MB e baixa o pacote do app (~79 MB) do GitHub durante a instalação.
+2. Execute `SamuLauncher-Setup-1.3.2.exe` e conclua a instalação. O Setup tem cerca de 1 MB e baixa o pacote do app (~80 MB) do GitHub durante a instalação.
 3. Abra o SamuLauncher, crie sua conta offline e escolha a versão do Minecraft.
 4. Clique em **JOGAR**.
 
@@ -37,6 +37,7 @@ O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. V
 - **Mods, modpacks, resource packs e shaders** — busca no **Modrinth** e no **CurseForge** sem sair do launcher.
 - **Dependências automáticas** — ao instalar um mod, as dependências obrigatórias são baixadas junto, na versão compatível com a sua instância.
 - **Skins com preview 3D** — envie seu PNG e veja o resultado antes de entrar no jogo.
+- **Discord Rich Presence** — mostre no seu perfil que está usando o SamuLauncher, com a atividade atual e, durante o jogo, a versão e a instância.
 - **Contas offline** — perfis locais com nick e UUID próprios.
 - **Visual animado** — tela inicial com atalhos rápidos, fundo atmosférico, temas de cor e modo de desempenho para PCs mais fracos.
 - **Atualização automática** — ao abrir, o launcher verifica se há uma versão nova e se atualiza sozinho.
@@ -71,7 +72,15 @@ O SamuLauncher consulta este repositório a cada inicialização. Quando existe 
 
 Suas instâncias, contas, skins e configurações ficam em `%APPDATA%\.samulauncher` e são preservadas.
 
-> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.3.1 manualmente uma única vez. A partir da 1.2.0, as próximas versões são baixadas e aplicadas automaticamente.
+> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.3.2 manualmente uma única vez. A partir da 1.2.0, as próximas versões são baixadas e aplicadas automaticamente.
+
+## Discord
+
+Na primeira abertura, o SamuLauncher pergunta se você quer conectar o Discord. Com a integração ativa, seu perfil mostra **Jogando SamuLauncher** com o ícone do launcher, a aba atual e, durante o jogo, a versão e a instância. O botão exibido no perfil leva ao site oficial.
+
+- Requer o **Discord Desktop** aberto e conectado à sua conta.
+- Para desligar, vá em **Configurações → Discord** e escolha **Desativado** (ou clique em **Desconectar** na hora).
+- A integração não pede login, token nem permissões: usa apenas a conexão local do Discord.
 
 ## Código-fonte
 

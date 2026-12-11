@@ -210,6 +210,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     btn.classList.add('active');
     $('#tab-' + btn.dataset.tab).classList.add('active');
+    if (typeof samu.setDiscordTab === 'function') samu.setDiscordTab(btn.dataset.tab).catch(() => {});
     if (btn.dataset.tab === 'versions') refreshVersions();
     if (btn.dataset.tab === 'accounts') refreshAccounts();
     if (btn.dataset.tab === 'skins') {
@@ -3045,6 +3046,8 @@ function applySettingsToForm(s) {
   set('set-height', height);
   const closeEl = $('#set-close');
   if (closeEl) closeEl.checked = !!s.closeOnLaunch;
+  const discordEl = $('#set-discord');
+  if (discordEl) discordEl.value = ['on', 'ask', 'off'].includes(String(s.discordRpc || '')) ? String(s.discordRpc) : 'ask';
   updateRamInfo();
   updateResolutionInfo();
 }
@@ -3059,7 +3062,8 @@ function settingsFromForm() {
     closeOnLaunch: !!$('#set-close')?.checked,
     installDir: (currentSettings && currentSettings.installDir) || null,
     theme: selectedTheme,
-    performanceMode: normalizePerformanceMode($('#set-performance')?.value)
+    performanceMode: normalizePerformanceMode($('#set-performance')?.value),
+    discordRpc: (currentSettings && currentSettings.discordRpc) || 'ask'
   };
 }
 
@@ -3165,6 +3169,182 @@ $('#btn-save-settings').addEventListener('click', async () => {
   }
 });
 
+// ===== Discord Rich Presence =====
+let discordState = { available: true, connected: false, connecting: false, lastError: null };
+
+function discordStatusView(st) {
+  const s = st || {};
+  if (s.available === false) {
+    return {
+      label: 'Indisponível',
+      cls: 'off',
+      text: 'Este build ainda não tem um Application ID do Discord configurado.'
+    };
+  }
+  if (s.connecting) {
+    return { label: 'Conectando...', cls: 'warn', text: 'Abrindo a conexão com o Discord Desktop...' };
+  }
+  if (s.connected) {
+    return {
+      label: 'Conectado',
+      cls: 'on',
+      text: 'Seu status "Jogando SamuLauncher" está visível para seus amigos.'
+    };
+  }
+  if (s.lastError) {
+    return { label: 'Desconectado', cls: 'off', text: s.lastError };
+  }
+  return {
+    label: 'Desconectado',
+    cls: 'off',
+    text: 'Abra o Discord Desktop e clique em "Conectar ao Discord".'
+  };
+}
+
+function discordModalOpen() {
+  const modal = $('#discord-modal');
+  return !!modal && !modal.classList.contains('hidden');
+}
+
+function updateDiscordModalStatus() {
+  const el = $('#discord-modal-status');
+  if (!el) return;
+  el.classList.remove('ok');
+  if (discordState.connected) {
+    el.textContent = 'Discord conectado! Pode fechar esta janela.';
+    el.classList.add('ok');
+  } else if (discordState.connecting) {
+    el.textContent = 'Conectando ao Discord Desktop...';
+  } else {
+    el.textContent = discordState.lastError || '';
+  }
+}
+
+function applyDiscordStatus(st) {
+  if (st && typeof st === 'object') discordState = { ...discordState, ...st };
+  const view = discordStatusView(discordState);
+  const badge = $('#discord-status-badge');
+  if (badge) {
+    badge.textContent = view.label;
+    badge.className = 'badge ' + view.cls;
+  }
+  const text = $('#discord-status-text');
+  if (text) text.textContent = view.text;
+  const connectBtn = $('#btn-discord-connect');
+  if (connectBtn) {
+    connectBtn.classList.toggle('hidden', !!discordState.connected);
+    connectBtn.disabled = !!discordState.connecting;
+    connectBtn.textContent = discordState.connecting ? 'Conectando...' : 'Conectar ao Discord';
+  }
+  const disconnectBtn = $('#btn-discord-disconnect');
+  if (disconnectBtn) disconnectBtn.classList.toggle('hidden', !discordState.connected);
+  updateDiscordModalStatus();
+}
+
+function openDiscordModal() {
+  const modal = $('#discord-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  modal.setAttribute('aria-hidden', 'false');
+  updateDiscordModalStatus();
+}
+
+function closeDiscordModal() {
+  const modal = $('#discord-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.setAttribute('aria-hidden', 'true');
+}
+
+async function connectDiscord() {
+  if (discordState.connecting) return;
+  const panelBtn = $('#btn-discord-connect');
+  const modalBtn = $('#btn-discord-connect-modal');
+  if (panelBtn) { panelBtn.disabled = true; panelBtn.textContent = 'Conectando...'; }
+  if (modalBtn) { modalBtn.disabled = true; modalBtn.textContent = 'Conectando...'; }
+  discordState.connecting = true;
+  applyDiscordStatus(discordState);
+  try {
+    const st = await samu.discordConnect();
+    if (currentSettings) currentSettings.discordRpc = 'on';
+    const prefSelect = $('#set-discord');
+    if (prefSelect) prefSelect.value = 'on';
+    discordState = { ...discordState, ...(st || {}), connected: true, connecting: false, lastError: null };
+    applyDiscordStatus(discordState);
+    closeDiscordModal();
+    notify('Discord conectado! Seu status já está aparecendo no perfil.', 'ok');
+    return true;
+  } catch (err) {
+    const msg = (err && err.message) || String(err);
+    discordState = { ...discordState, connected: false, connecting: false, lastError: msg };
+    applyDiscordStatus(discordState);
+    notify(msg, 'err');
+    return false;
+  } finally {
+    if (panelBtn) { panelBtn.disabled = !!discordState.connecting; panelBtn.textContent = 'Conectar ao Discord'; }
+    if (modalBtn) { modalBtn.disabled = false; modalBtn.textContent = 'Conectar Discord'; }
+  }
+}
+
+async function disconnectDiscord() {
+  try {
+    const st = await samu.discordDisconnect();
+    if (currentSettings) currentSettings.discordRpc = 'off';
+    const prefSelect = $('#set-discord');
+    if (prefSelect) prefSelect.value = 'off';
+    discordState = { ...discordState, ...(st || {}), connected: false, connecting: false, lastError: null };
+    applyDiscordStatus(discordState);
+    notify('Discord desconectado.');
+  } catch (err) {
+    notify((err && err.message) || String(err), 'err');
+  }
+}
+
+async function initDiscord() {
+  try {
+    const st = await samu.discordStatus();
+    discordState = { ...discordState, ...(st || {}) };
+    applyDiscordStatus(discordState);
+    const pref = (currentSettings && currentSettings.discordRpc) || 'ask';
+    if (pref === 'ask' && !discordState.connected) {
+      setTimeout(() => {
+        if (!discordState.connected && !discordModalOpen()) openDiscordModal();
+      }, 1200);
+    }
+  } catch (err) {
+    console.warn('[discord] não foi possível ler o status:', err);
+  }
+}
+
+$('#btn-discord-connect')?.addEventListener('click', connectDiscord);
+$('#btn-discord-connect-modal')?.addEventListener('click', connectDiscord);
+$('#btn-discord-disconnect')?.addEventListener('click', disconnectDiscord);
+$('#btn-discord-later')?.addEventListener('click', closeDiscordModal);
+document.querySelectorAll('[data-close-discord]').forEach(el => el.addEventListener('click', closeDiscordModal));
+$('#btn-discord-open')?.addEventListener('click', () => samu.openDiscord().catch(() => {}));
+$('#btn-discord-open-modal')?.addEventListener('click', () => samu.openDiscord().catch(() => {}));
+$('#set-discord')?.addEventListener('change', async (e) => {
+  const pref = e.target.value;
+  try {
+    const res = await samu.setDiscordPreference(pref);
+    if (currentSettings) currentSettings.discordRpc = pref;
+    if (res && res.status) {
+      discordState = { ...discordState, ...res.status };
+    }
+    applyDiscordStatus(discordState);
+    if (res && res.error) notify(res.error, 'err');
+    else if (pref === 'on') notify('Discord conectado!', 'ok');
+    else if (pref === 'off') notify('Discord desativado.');
+    else notify('Vamos perguntar sobre o Discord na próxima abertura.');
+  } catch (err) {
+    notify((err && err.message) || String(err), 'err');
+    applyDiscordStatus(await samu.discordStatus().catch(() => discordState));
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && discordModalOpen()) closeDiscordModal();
+});
+
 // ===== console / estado do jogo =====
 $('#btn-clear-console').addEventListener('click', () => { $('#console-output').textContent = ''; });
 $('#btn-stop-game').addEventListener('click', async () => {
@@ -3257,6 +3437,9 @@ if (typeof samu.onModsProgress === 'function') {
 if (typeof samu.onUpdateStatus === 'function') {
   samu.onUpdateStatus((st) => renderUpdateStatus(st));
 }
+if (typeof samu.onDiscordStatus === 'function') {
+  samu.onDiscordStatus((st) => applyDiscordStatus(st));
+}
 if (typeof samu.updateStatus === 'function') {
   samu.updateStatus().then((st) => { if (st && st.state) renderUpdateStatus(st); }).catch(() => {});
 }
@@ -3273,6 +3456,7 @@ if (typeof samu.updateStatus === 'function') {
     ['sistema', loadSystemInfo],
     ['monitor', loadDisplayInfo],
     ['configurações', loadSettings],
+    ['discord', initDiscord],
     ['estado do jogo', refreshGameState]
   ];
   for (const [name, fn] of steps) {

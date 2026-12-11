@@ -76,10 +76,19 @@ contextBridge.exposeInMainWorld('samu', {
   updateStatus: () => call('update:status'),
   checkForUpdates: () => call('update:check'),
 
+  // Discord Rich Presence
+  discordStatus: () => call('rpc:status'),
+  discordConnect: () => call('rpc:connect'),
+  discordDisconnect: () => call('rpc:disconnect'),
+  setDiscordPreference: (pref) => call('rpc:preference', pref),
+  setDiscordTab: (tab) => call('rpc:set-tab', { tab }),
+  openDiscord: () => call('rpc:open-discord'),
+
   // eventos
   onProgress: (cb) => ipcRenderer.on('samu:progress', (_e, p) => cb(p)),
   onLog: (cb) => ipcRenderer.on('samu:log', (_e, line) => cb(line)),
   onGameState: (cb) => ipcRenderer.on('samu:game-state', (_e, st) => cb(st)),
   onModsProgress: (cb) => ipcRenderer.on('samu:mods-progress', (_e, job) => cb(job)),
-  onUpdateStatus: (cb) => ipcRenderer.on('samu:update-status', (_e, st) => cb(st))
+  onUpdateStatus: (cb) => ipcRenderer.on('samu:update-status', (_e, st) => cb(st)),
+  onDiscordStatus: (cb) => ipcRenderer.on('samu:discord-status', (_e, st) => cb(st))
 });
