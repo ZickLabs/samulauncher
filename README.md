@@ -13,7 +13,7 @@
   <a href="https://github.com/ZickLabs/samulauncher/releases/latest">
     <img src="https://img.shields.io/badge/baixar-Windows%2010%2F11-4ade80?style=for-the-badge&logo=windows&logoColor=04150b" alt="Baixar para Windows" />
   </a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.0-38bdf8?style=for-the-badge" alt="Versão 1.3.0" />
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.1-38bdf8?style=for-the-badge" alt="Versão 1.3.1" />
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-93a8a0?style=for-the-badge" alt="Licença MIT" />
 </p>
 
@@ -22,13 +22,13 @@
 ## Baixar e jogar
 
 1. Baixe o instalador na página de **[Releases](https://github.com/ZickLabs/samulauncher/releases/latest)**.
-2. Execute `SamuLauncher-Setup-1.3.0.exe` e conclua a instalação.
+2. Execute `SamuLauncher-Setup-1.3.1.exe` e conclua a instalação. O Setup tem cerca de 1 MB e baixa o pacote do app (~79 MB) do GitHub durante a instalação.
 3. Abra o SamuLauncher, crie sua conta offline e escolha a versão do Minecraft.
 4. Clique em **JOGAR**.
 
 O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. Você não precisa instalar Java nem configurar pastas manualmente.
 
-> Requisitos: Windows 10 ou 11, 64 bits. Conexão com a internet na primeira instalação de cada versão.
+> Requisitos: Windows 10 ou 11, 64 bits. Conexão com a internet na instalação do launcher e na primeira instalação de cada versão.
 
 ## O que o SamuLauncher faz
 
@@ -40,6 +40,7 @@ O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. V
 - **Contas offline** — perfis locais com nick e UUID próprios.
 - **Visual animado** — tela inicial com atalhos rápidos, fundo atmosférico, temas de cor e modo de desempenho para PCs mais fracos.
 - **Atualização automática** — ao abrir, o launcher verifica se há uma versão nova e se atualiza sozinho.
+- **Instalador leve** — o Setup tem cerca de 1 MB e baixa o pacote do app direto do GitHub.
 - **Console integrado** — acompanhe downloads, logs do jogo e mensagens de erro em tempo real.
 
 ## Capturas
@@ -70,7 +71,7 @@ O SamuLauncher consulta este repositório a cada inicialização. Quando existe 
 
 Suas instâncias, contas, skins e configurações ficam em `%APPDATA%\.samulauncher` e são preservadas.
 
-> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.3.0 manualmente uma única vez. A partir da 1.2.0, as próximas versões são baixadas e aplicadas automaticamente.
+> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.3.1 manualmente uma única vez. A partir da 1.2.0, as próximas versões são baixadas e aplicadas automaticamente.
 
 ## Código-fonte
 
@@ -79,7 +80,8 @@ Este repositório inclui o código completo do aplicativo, em [`src/`](src/), pa
 ```powershell
 npm install
 npm start        # abre em modo desenvolvimento
-npm run dist     # gera o instalador NSIS em dist/
+npm run dist     # gera o instalador leve (nsis-web) em dist/nsis-web/
+npm run dist-full # gera o instalador completo offline (NSIS) em dist/
 ```
 
 Principais pastas:
