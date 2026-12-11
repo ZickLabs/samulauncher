@@ -13,7 +13,7 @@
   <a href="https://github.com/ZickLabs/samulauncher/releases/latest">
     <img src="https://img.shields.io/badge/baixar-Windows%2010%2F11-4ade80?style=for-the-badge&logo=windows&logoColor=04150b" alt="Baixar para Windows" />
   </a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.2.0-38bdf8?style=for-the-badge" alt="Versão 1.2.0" />
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.0-38bdf8?style=for-the-badge" alt="Versão 1.3.0" />
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-93a8a0?style=for-the-badge" alt="Licença MIT" />
 </p>
 
@@ -22,7 +22,7 @@
 ## Baixar e jogar
 
 1. Baixe o instalador na página de **[Releases](https://github.com/ZickLabs/samulauncher/releases/latest)**.
-2. Execute `SamuLauncher-Setup-1.2.0.exe` e conclua a instalação.
+2. Execute `SamuLauncher-Setup-1.3.0.exe` e conclua a instalação.
 3. Abra o SamuLauncher, crie sua conta offline e escolha a versão do Minecraft.
 4. Clique em **JOGAR**.
 
@@ -38,7 +38,7 @@ O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. V
 - **Dependências automáticas** — ao instalar um mod, as dependências obrigatórias são baixadas junto, na versão compatível com a sua instância.
 - **Skins com preview 3D** — envie seu PNG e veja o resultado antes de entrar no jogo.
 - **Contas offline** — perfis locais com nick e UUID próprios.
-- **Visual animado** — fundo aurora, temas de cor e interface em vidro, com modo de desempenho para PCs mais fracos.
+- **Visual animado** — tela inicial com atalhos rápidos, fundo atmosférico, temas de cor e modo de desempenho para PCs mais fracos.
 - **Atualização automática** — ao abrir, o launcher verifica se há uma versão nova e se atualiza sozinho.
 - **Console integrado** — acompanhe downloads, logs do jogo e mensagens de erro em tempo real.
 
@@ -70,7 +70,7 @@ O SamuLauncher consulta este repositório a cada inicialização. Quando existe 
 
 Suas instâncias, contas, skins e configurações ficam em `%APPDATA%\.samulauncher` e são preservadas.
 
-> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.2.0 manualmente uma única vez. A partir dela, as próximas versões são baixadas e aplicadas automaticamente.
+> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.3.0 manualmente uma única vez. A partir da 1.2.0, as próximas versões são baixadas e aplicadas automaticamente.
 
 ## Código-fonte
 

@@ -124,10 +124,10 @@ async function exclusive(fn) {
 function createWindow() {
   bootLog('createWindow chamado');
   win = new BrowserWindow({
-    width: 1200,
-    height: 760,
-    minWidth: 900,
-    minHeight: 600,
+    width: 1360,
+    height: 820,
+    minWidth: 1024,
+    minHeight: 680,
     title: 'SamuLauncher',
     icon: path.join(__dirname, '..', 'assets', 'icon.ico'),
     backgroundColor: '#04080a',

@@ -27,6 +27,7 @@
 <body>
   <div class="bg-art" aria-hidden="true">
     <div class="bg-base"></div>
+    <div class="bg-forest"></div>
     <div class="bg-aurora aurora-a"></div>
     <div class="bg-aurora aurora-b"></div>
     <div class="bg-aurora aurora-c"></div>
@@ -53,35 +54,24 @@
         </div>
       </div>
 
-      <div class="nav-section-label">Biblioteca</div>
       <nav class="nav">
-        <button class="nav-btn active" data-tab="home" title="In&iacute;cio" aria-label="In&iacute;cio">
+        <button class="nav-btn active" data-tab="home" title="Home / Jogar" aria-label="Home / Jogar">
           <span class="nav-icon">
             <img class="nav-ico" src="assets/icons/nav/home.png" alt="" draggable="false" />
           </span>
-          <span class="nav-label">In&iacute;cio</span>
+          <span class="nav-label">Home/Jogar</span>
         </button>
-        <button class="nav-btn" data-tab="versions" title="Inst&acirc;ncias" aria-label="Inst&acirc;ncias">
+        <button class="nav-btn" data-tab="versions" title="Instâncias" aria-label="Instâncias">
           <span class="nav-icon">
             <img class="nav-ico" src="assets/icons/nav/instances.png" alt="" draggable="false" />
           </span>
-          <span class="nav-label">Inst&acirc;ncias</span>
+          <span class="nav-label">Instâncias</span>
         </button>
-        <button class="nav-btn" data-tab="mods" title="Mods" aria-label="Mods">
+        <button class="nav-btn" data-tab="mods" title="Mods / Modpacks" aria-label="Mods / Modpacks">
           <span class="nav-icon">
             <img class="nav-ico" src="assets/icons/nav/mods.png" alt="" draggable="false" />
           </span>
-          <span class="nav-label">Mods</span>
-        </button>
-      </nav>
-
-      <div class="nav-section-label">Conta</div>
-      <nav class="nav">
-        <button class="nav-btn" data-tab="accounts" title="Contas" aria-label="Contas">
-          <span class="nav-icon">
-            <img class="nav-ico" src="assets/icons/nav/accounts.png" alt="" draggable="false" />
-          </span>
-          <span class="nav-label">Contas</span>
+          <span class="nav-label">Mods / Modpacks</span>
         </button>
         <button class="nav-btn" data-tab="skins" title="Skins" aria-label="Skins">
           <span class="nav-icon">
@@ -89,15 +79,17 @@
           </span>
           <span class="nav-label">Skins</span>
         </button>
-      </nav>
-
-      <div class="nav-section-label">Sistema</div>
-      <nav class="nav">
-        <button class="nav-btn" data-tab="settings" title="Configura&ccedil;&otilde;es" aria-label="Configura&ccedil;&otilde;es">
+        <button class="nav-btn" data-tab="accounts" title="Contas / Perfil" aria-label="Contas / Perfil">
+          <span class="nav-icon">
+            <img class="nav-ico" src="assets/icons/nav/accounts.png" alt="" draggable="false" />
+          </span>
+          <span class="nav-label">Contas / Perfil</span>
+        </button>
+        <button class="nav-btn" data-tab="settings" title="Ajustes" aria-label="Ajustes">
           <span class="nav-icon">
             <img class="nav-ico" src="assets/icons/nav/settings.png" alt="" draggable="false" />
           </span>
-          <span class="nav-label">Configura&ccedil;&otilde;es</span>
+          <span class="nav-label">Ajustes</span>
         </button>
         <button class="nav-btn" data-tab="console" title="Console" aria-label="Console">
           <span class="nav-icon">
@@ -109,184 +101,239 @@
 
       <div class="sidebar-spacer"></div>
 
-      <div class="sidebar-card">
-        <div class="sidebar-card-label">Status</div>
-        <div class="sidebar-status">
-          <span class="dot" id="status-dot"></span>
-          <span class="sidebar-status-text" id="status-text">Pronto</span>
-        </div>
-      </div>
-
-      <div class="sidebar-foot">
-        <span id="sidebar-version-label">SamuLauncher</span>
-        <span class="muted">&bull;</span>
-        <span class="muted">Java Edition</span>
-      </div>
+      <button class="sidebar-account" type="button" id="sidebar-account-btn" title="Gerenciar contas" onclick="document.querySelector('[data-tab=accounts]').click()">
+        <span class="sidebar-account-avatar">
+          <img id="sidebar-account-avatar" src="assets/steve.png" alt="" />
+          <span class="sidebar-account-online"></span>
+        </span>
+        <span class="sidebar-account-info">
+          <strong id="sidebar-account-name">Sem conta</strong>
+          <span class="sidebar-account-sub">
+            <span class="dot" id="status-dot"></span>
+            <span id="status-text">Pronto</span>
+            <span class="sep">•</span>
+            <span id="sidebar-version-label">SamuLauncher</span>
+          </span>
+        </span>
+      </button>
     </aside>
 
     <!-- MAIN CONTENT -->
     <main id="content" class="main">
       <!-- HOME -->
       <section id="tab-home" class="tab active">
-        <div class="home-hero">
-          <div class="home-hero-copy">
-            <p class="eyebrow">Launcher oficial do servidor</p>
-            <h1 class="hero-title">Pronto para <span class="hero-accent">jogar</span></h1>
-            <p class="hero-sub">Entre no mundo, gerencie vers&otilde;es e mantenha tudo pronto em um s&oacute; lugar.</p>
-            <div class="hero-meta">
-              <span class="meta-pill"><span class="meta-pill-dot"></span>Java Edition</span>
-              <span class="meta-pill">Mod loaders prontos</span>
-              <span class="meta-pill">Skins 3D</span>
-            </div>
+        <header class="home-head">
+          <div class="home-heading">
+            <p class="home-eyebrow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 3.5-2 3.5s2.24-.5 3.5-2c.72-.86.75-2.13-.1-2.9-.8-.7-2-.6-2.7.4Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
+              Launcher oficial do servidor
+            </p>
+            <h1 class="home-title">Pronto para <span class="home-title-accent">jogar</span></h1>
+            <p class="home-sub">Entre no mundo, gerencie versões e mantenha tudo pronto em um só lugar.</p>
           </div>
-        </div>
+          <div class="home-chips">
+            <span class="home-chip">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11l-1 8.5L19 10h-6.5L13 2Z"/></svg>
+              <span>Java Edition <b>17/21</b></span>
+            </span>
+            <span class="home-chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></svg>
+              <span>Mod loaders prontos</span>
+            </span>
+            <span class="home-chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3 3 6l2 3 2-1v13h10V8l2 1 2-3-3-3-4 2h-4L6 3Z"/></svg>
+              <span>Skins 3D ativas</span>
+            </span>
+            <span class="home-chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg>
+              <span>Console integrado</span>
+            </span>
+          </div>
+        </header>
 
-        <div class="home-grid">
+        <div class="home-grid home-grid-v3">
           <div class="home-main">
-            <div class="panel panel-play">
-              <div class="panel-header">
+            <section class="panel play-panel">
+              <header class="play-head">
                 <div>
                   <p class="panel-kicker">Jogar</p>
-                  <h2 class="panel-title">Iniciar Minecraft</h2>
-                  <p class="muted">Escolha a vers&atilde;o e a conta. O resto a gente resolve.</p>
+                  <h2 class="play-title">Iniciar Minecraft</h2>
+                  <p class="play-sub">Escolha a versão e a conta. O resto a gente resolve.</p>
                 </div>
-                <div class="panel-header-badge">
-                  <span class="dot ok"></span>
-                  <span id="home-hello" class="muted small">Pronto para iniciar</span>
+                <div class="account-chip" id="home-account-chip">
+                  <span class="account-chip-avatar"><img id="home-account-chip-avatar" src="assets/steve.png" alt="" /></span>
+                  <span class="account-chip-text">Conta: <b id="home-account-chip-name">Sem conta</b></span>
+                  <span class="account-chip-type" id="home-account-chip-type">Offline</span>
                 </div>
-              </div>
+              </header>
 
-              <div class="play-form">
-                <div class="play-row">
-                  <label class="field">
-                    <span class="field-label">Vers&atilde;o</span>
-                    <select id="launch-version" class="select">
+              <div class="launch-pickers">
+                <div class="picker-card">
+                  <span class="picker-label">Versão do jogo</span>
+                  <div class="picker-body">
+                    <span class="picker-art"><img id="home-version-icon" src="assets/icons/instances/grass.png" alt="" /></span>
+                    <span class="picker-info">
+                      <span class="picker-title" id="home-version-name">Carregando...</span>
+                      <span class="picker-chips">
+                        <span class="mini-chip" id="home-version-game">—</span>
+                        <span class="mini-chip mini-chip-accent" id="home-version-loader">Vanilla</span>
+                      </span>
+                    </span>
+                    <svg class="picker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    <select id="launch-version" class="picker-select" aria-label="Versão do jogo">
                       <option value="">Carregando...</option>
                     </select>
-                  </label>
-
-                  <label class="field">
-                    <span class="field-label">Conta</span>
-                    <select id="launch-account" class="select">
-                      <option value="">Sem conta &mdash; crie uma</option>
-                    </select>
-                  </label>
+                  </div>
                 </div>
 
-                <div class="play-row play-row-options">
-                  <label class="check">
-                    <input type="checkbox" id="launch-fullscreen" />
-                    <span class="check-ui"></span>
-                    <span class="check-label">Tela cheia</span>
-                  </label>
-
-                  <label class="field field-server">
-                    <span class="field-label">Servidor <span class="muted">(opcional)</span></span>
-                    <input id="launch-server" class="input" placeholder="ex: jogar.servidor.com" />
-                  </label>
-                </div>
-
-                <div class="muted small game-state" id="game-state" style="margin:0 0 8px 2px;">Nenhum jogo rodando</div>
-                <div class="play-actions">
-                  <button id="btn-play" class="btn-play">
-                    <span class="btn-play-icon">
-                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5Z"/></svg>
+                <div class="picker-card">
+                  <span class="picker-label">Conta ativa</span>
+                  <div class="picker-body">
+                    <span class="picker-art picker-art-round"><img id="home-account-avatar" src="assets/steve.png" alt="" /></span>
+                    <span class="picker-info">
+                      <span class="picker-title" id="home-account-name">Sem conta</span>
+                      <span class="picker-chips">
+                        <span class="mini-chip mini-chip-accent" id="home-account-type">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+                          Offline
+                        </span>
+                      </span>
                     </span>
-                    <span class="btn-play-text">JOGAR</span>
-                  </button>
-                  <button id="btn-stop-game" class="btn-secondary btn-stop-home" type="button" title="Parar o jogo" disabled>
-                    <span>Parar</span>
-                  </button>
-                  <div class="play-hint muted small">Dica: instale uma vers&atilde;o na aba <strong>Inst&acirc;ncias</strong>.</div>
-                </div>
-
-                <div id="launch-progress" class="progress-wrap hidden">
-                  <div class="progress-meta">
-                    <span id="progress-label">Preparando...</span>
-                    <span id="progress-pct">0%</span>
-                  </div>
-                  <span id="progress-text" class="sr-only" aria-hidden="true">Preparando...</span>
-                  <div class="progress-bar">
-                    <div id="progress-fill" class="progress-fill" style="width:0%"></div>
+                    <svg class="picker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    <select id="launch-account" class="picker-select" aria-label="Conta ativa">
+                      <option value="">Sem conta — crie uma</option>
+                    </select>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <div class="panel">
-              <div class="panel-header panel-header-row">
-                <div>
-                  <p class="panel-kicker">Atalhos</p>
-                  <h3 class="panel-title">Acesso r&aacute;pido</h3>
+              <div class="launch-options">
+                <label class="server-field">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18Z"/></svg>
+                  <input id="launch-server" placeholder="jogar.servidor.com" autocomplete="off" />
+                  <span class="server-tag">Opcional</span>
+                </label>
+
+                <label class="check check-fullscreen">
+                  <input type="checkbox" id="launch-fullscreen" />
+                  <span class="check-ui"></span>
+                  <span class="check-label">Tela cheia</span>
+                </label>
+              </div>
+
+              <div class="launch-status">
+                <span class="dot ok" id="game-dot"></span>
+                <span id="game-state">Nenhum jogo em execução</span>
+                <span class="launch-status-sep">•</span>
+                <span id="home-hello">Pronto para iniciar</span>
+              </div>
+
+              <div class="play-actions">
+                <button id="btn-play" class="btn-play">
+                  <span class="btn-play-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5Z"/></svg>
+                  </span>
+                  <span class="btn-play-text">JOGAR MINECRAFT</span>
+                </button>
+                <button id="btn-stop-game" class="btn-secondary btn-stop-home" type="button" title="Parar o jogo" disabled>
+                  <span>Parar</span>
+                </button>
+                <div class="play-hint">Dica: instale uma versão na aba <strong>Instâncias</strong>.</div>
+              </div>
+
+              <div id="launch-progress" class="progress-wrap hidden">
+                <div class="progress-meta">
+                  <span id="progress-label">Preparando...</span>
+                  <span id="progress-pct">0%</span>
+                </div>
+                <span id="progress-text" class="sr-only" aria-hidden="true">Preparando...</span>
+                <div class="progress-bar">
+                  <div id="progress-fill" class="progress-fill" style="width:0%"></div>
                 </div>
               </div>
-              <div class="shortcut-grid">
-                <button class="shortcut-tile" type="button" onclick="document.querySelector('[data-tab=versions]').click()">
-                  <span class="shortcut-icon">
-                    <img src="assets/icons/nav/instances.png" alt="" draggable="false" />
-                  </span>
-                  <span class="shortcut-label">Inst&acirc;ncias</span>
-                  <span class="shortcut-sub muted tiny">Instalar e gerenciar vers&otilde;es</span>
-                </button>
-                <button class="shortcut-tile" type="button" onclick="document.querySelector('[data-tab=accounts]').click()">
-                  <span class="shortcut-icon">
-                    <img src="assets/icons/nav/accounts.png" alt="" draggable="false" />
-                  </span>
-                  <span class="shortcut-label">Contas</span>
-                  <span class="shortcut-sub muted tiny">Offline e Microsoft</span>
-                </button>
-                <button class="shortcut-tile" type="button" onclick="document.querySelector('[data-tab=skins]').click()">
-                  <span class="shortcut-icon">
-                    <img src="assets/icons/nav/skins.png" alt="" draggable="false" />
-                  </span>
-                  <span class="shortcut-label">Skins</span>
-                  <span class="shortcut-sub muted tiny">Preview 3D integrado</span>
-                </button>
-                <button class="shortcut-tile" type="button" onclick="document.querySelector('[data-tab=settings]').click()">
-                  <span class="shortcut-icon">
-                    <img src="assets/icons/nav/settings.png" alt="" draggable="false" />
-                  </span>
-                  <span class="shortcut-label">Ajustes</span>
-                  <span class="shortcut-sub muted tiny">RAM, Java e pastas</span>
-                </button>
-              </div>
-            </div>
+            </section>
           </div>
 
           <aside class="home-side">
-            <div class="panel panel-spotlight">
-              <div class="panel-header">
+            <section class="panel news-panel">
+              <header class="news-head">
                 <div>
                   <p class="panel-kicker">Novidades</p>
-                  <h3 class="panel-title">SamuLauncher</h3>
+                  <h3 class="news-title">SamuLauncher</h3>
                 </div>
-                <span class="badge-live">Ativo</span>
+                <span class="badge-live"><span class="dot ok"></span> Ativo</span>
+              </header>
+              <div class="news-list">
+                <span><b>&#10003;</b> Versões e mod loaders integrados</span>
+                <span><b>&#10003;</b> Contas e skins 3D em tempo real</span>
+                <span><b>&#10003;</b> Java pré-configurado e baixado sozinho</span>
               </div>
-              <div class="spotlight-points">
-                <span><b>&#10003;</b> Vers&otilde;es e mod loaders</span>
-                <span><b>&#10003;</b> Contas e skins 3D</span>
-                <span><b>&#10003;</b> Java baixado sozinho</span>
-              </div>
-              <p class="spotlight-text">Launcher leve, bonito e feito para entrar no jogo sem dor de cabe&ccedil;a. Instale vers&otilde;es, gerencie contas e personalize sua skin.</p>
+              <p class="news-text">Launcher leve, bonito e feito para entrar no jogo sem dor de cabeça. Instale versões, gerencie contas e personalize sua skin.</p>
               <div class="spotlight-tags">
                 <span class="tag">Fabric</span>
                 <span class="tag">Forge</span>
                 <span class="tag">NeoForge</span>
                 <span class="tag">Quilt</span>
               </div>
-            </div>
+            </section>
 
-            <div class="panel panel-tip">
-              <div class="tip-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m4.9 4.9 2.8 2.8"/><path d="M2 12h4"/><path d="m4.9 19.1 2.8-2.8"/><path d="M12 22v-4"/><path d="m19.1 19.1-2.8-2.8"/><path d="M22 12h-4"/><path d="m19.1 4.9-2.8 2.8"/><circle cx="12" cy="12" r="3"/></svg>
+            <section class="panel tip-panel">
+              <div class="tip-orb" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z"/></svg>
               </div>
               <div>
-                <div class="tip-title">Dica r&aacute;pida</div>
-                <p class="tip-text">Use o console para acompanhar o download e a inicializa&ccedil;&atilde;o do jogo em tempo real.</p>
+                <div class="tip-title">Dica rápida</div>
+                <p class="tip-text">Use o console para acompanhar o download e a inicialização do jogo em tempo real.</p>
               </div>
-            </div>
+            </section>
           </aside>
         </div>
+
+        <section class="shortcut-section">
+          <div class="shortcut-head">
+            <p class="shortcut-eyebrow">Atalhos</p>
+            <h2 class="shortcut-title">Acesso rápido</h2>
+          </div>
+          <div class="shortcut-grid shortcut-grid-v3">
+            <button class="shortcut-tile shortcut-tile-v3" type="button" onclick="document.querySelector('[data-tab=versions]').click()">
+              <span class="shortcut-top">
+                <span class="shortcut-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+                </span>
+                <span class="shortcut-new">Novo</span>
+              </span>
+              <span class="shortcut-label">Instâncias</span>
+              <span class="shortcut-sub">Instalar e gerenciar versões</span>
+            </button>
+            <button class="shortcut-tile shortcut-tile-v3" type="button" onclick="document.querySelector('[data-tab=accounts]').click()">
+              <span class="shortcut-top">
+                <span class="shortcut-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+                </span>
+              </span>
+              <span class="shortcut-label">Contas</span>
+              <span class="shortcut-sub">Offline e Microsoft vinculadas</span>
+            </button>
+            <button class="shortcut-tile shortcut-tile-v3" type="button" onclick="document.querySelector('[data-tab=skins]').click()">
+              <span class="shortcut-top">
+                <span class="shortcut-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 6l2 3 2-1v13h8V8l2 1 2-3-4-3-4 2-4-2Z"/></svg>
+                </span>
+              </span>
+              <span class="shortcut-label">Skins</span>
+              <span class="shortcut-sub">Preview 3D integrado</span>
+            </button>
+            <button class="shortcut-tile shortcut-tile-v3" type="button" onclick="document.querySelector('[data-tab=settings]').click()">
+              <span class="shortcut-top">
+                <span class="shortcut-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></svg>
+                </span>
+              </span>
+              <span class="shortcut-label">Ajustes</span>
+              <span class="shortcut-sub">RAM, Java, pastas e otimização</span>
+            </button>
+          </div>
+        </section>
       </section>
 
       <!-- VERSIONS -->

@@ -238,7 +238,7 @@ async function refreshHome() {
   const rootPath = $('#root-path');
   if (rootPath) rootPath.textContent = info.root;
   const versionLabel = $('#sidebar-version-label');
-  if (versionLabel) versionLabel.textContent = `SamuLauncher ${info.version ? 'v' + info.version : ''}`.trim();
+  if (versionLabel) versionLabel.textContent = info.version ? `v${info.version}` : 'SamuLauncher';
   await refreshLaunchSelects();
   // A verificação de Java é feita só quando o usuário abre Configurações.
 }
@@ -336,11 +336,127 @@ async function refreshLaunchSelects() {
     }
   }
 
-  const hello = $('#home-hello');
-  if (hello) {
-    const active = accList.find(a => a.id === state.accounts.activeId) || accList[0] || null;
-    hello.textContent = active ? `Conta: ${active.username}` : 'Pronto para iniciar';
+  syncHomeLaunchCards();
+}
+
+function selectedHomeVersion() {
+  const vSel = $('#launch-version');
+  const value = vSel ? vSel.value : '';
+  if (!value) return null;
+  if (value.startsWith('instance:')) {
+    const id = value.slice('instance:'.length);
+    const inst = (state.instances || []).find(i => i.id === id);
+    if (!inst) return null;
+    return {
+      title: inst.name || 'Instância',
+      game: inst.baseGame || inst.versionId || '—',
+      loader: LOADER_LABEL[inst.loader] || 'Vanilla',
+      icon: instanceIconSrc(inst.icon)
+    };
   }
+  const v = (state.localVersions || []).find(x => x.id === value);
+  return {
+    title: value,
+    game: value,
+    loader: (v && v.modLoader) ? (LOADER_LABEL[v.modLoader] || v.modLoader) : 'Vanilla',
+    icon: instanceIconSrc('grass')
+  };
+}
+
+function selectedHomeAccount() {
+  const aSel = $('#launch-account');
+  const id = aSel ? aSel.value : '';
+  const list = (state.accounts && state.accounts.accounts) || [];
+  return list.find(a => a.id === id)
+    || list.find(a => a.id === state.accounts.activeId)
+    || list[0]
+    || null;
+}
+
+function syncSidebarAccount() {
+  const list = (state.accounts && state.accounts.accounts) || [];
+  const active = list.find(a => a.id === state.accounts.activeId) || list[0] || null;
+  const nameEl = $('#sidebar-account-name');
+  if (nameEl) nameEl.textContent = active ? active.username : 'Sem conta';
+}
+
+let _homeAvatarSeq = 0;
+
+function _loadSkinImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('imagem inválida'));
+    img.src = src;
+  });
+}
+
+async function skinHeadDataUrl(dataUrl) {
+  const img = await _loadSkinImage(dataUrl);
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 8, 8, 8, 8, 0, 0, 64, 64);
+  // camada do chapéu/cabelo (presente nos formatos 64x64 e 64x32)
+  if (img.naturalWidth >= 48 && img.naturalHeight >= 16) {
+    try { ctx.drawImage(img, 40, 8, 8, 8, 0, 0, 64, 64); } catch (_) { /* sem camada extra */ }
+  }
+  return canvas.toDataURL('image/png');
+}
+
+async function avatarForAccount(account) {
+  if (!account || !account.skin || !account.skin.name) return null;
+  try {
+    const found = await _findLocalSkinByName(account.skin.name);
+    if (found && found.dataUrl) return await skinHeadDataUrl(found.dataUrl);
+  } catch (_) { /* usa o fallback */ }
+  return null;
+}
+
+async function refreshHomeAvatars() {
+  const seq = ++_homeAvatarSeq;
+  const list = (state.accounts && state.accounts.accounts) || [];
+  const homeAcc = selectedHomeAccount();
+  const sideAcc = list.find(a => a.id === state.accounts.activeId) || list[0] || null;
+  const [homeUrl, sideUrl] = await Promise.all([avatarForAccount(homeAcc), avatarForAccount(sideAcc)]);
+  if (seq !== _homeAvatarSeq) return;
+  const apply = (sel, url) => { const el = $(sel); if (el) el.src = url || 'assets/steve.png'; };
+  apply('#home-account-avatar', homeUrl);
+  apply('#home-account-chip-avatar', homeUrl);
+  apply('#sidebar-account-avatar', sideUrl);
+}
+
+function syncHomeLaunchCards() {
+  const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
+  const setSrc = (sel, src) => { const el = $(sel); if (el) el.src = src; };
+
+  const vInfo = selectedHomeVersion();
+  if (vInfo) {
+    setText('#home-version-name', vInfo.title);
+    setText('#home-version-game', vInfo.game);
+    setText('#home-version-loader', vInfo.loader);
+    setSrc('#home-version-icon', vInfo.icon);
+  } else {
+    setText('#home-version-name', 'Nenhuma versão');
+    setText('#home-version-game', '—');
+    setText('#home-version-loader', 'Crie uma instância');
+  }
+
+  const account = selectedHomeAccount();
+  const name = account ? account.username : 'Sem conta';
+  const type = account && account.type === 'msa' ? 'Microsoft' : 'Offline';
+  setText('#home-account-name', name);
+  setText('#home-account-chip-name', name);
+  setText('#home-account-chip-type', type);
+  const typeEl = $('#home-account-type');
+  if (typeEl) {
+    typeEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg> ' + esc(type);
+  }
+  syncSidebarAccount();
+  refreshHomeAvatars();
 }
 
 $('#btn-play').addEventListener('click', async () => {
@@ -356,6 +472,8 @@ $('#btn-play').addEventListener('click', async () => {
       await samu.setActiveAccount(accountId);
       state.accounts.activeId = accountId;
       _skinAccountId = null; // a skin da conta ativa mudou
+      syncSidebarAccount();
+      refreshHomeAvatars();
     } catch (err) {
       toast('Não foi possível ativar a conta: ' + ((err && err.message) || err), true);
       return;
@@ -378,7 +496,7 @@ $('#btn-play').addEventListener('click', async () => {
     };
     if (instanceId) await samu.launchInstance(instanceId, launchOpts);
     else await samu.launchGame({ versionId: selected, ...launchOpts });
-    setPlayButtonLabel('Rodando! 🎮');
+    setPlayButtonLabel('RODANDO...');
     setStatus('Jogo rodando', 'ok');
     progressSet(100, 'Jogo iniciado');
     setTimeout(() => progressShow(false), 1500);
@@ -388,7 +506,7 @@ $('#btn-play').addEventListener('click', async () => {
     toast((err && err.message) || String(err), true);
     setStatus('Falha ao iniciar', 'err');
     progressShow(false);
-    setPlayButtonLabel('JOGAR');
+    setPlayButtonLabel('JOGAR MINECRAFT');
     btn.disabled = false;
   }
 });
@@ -978,6 +1096,8 @@ async function refreshAccounts() {
   try {
     const data = await samu.listAccounts();
     state.accounts = data || { accounts: [], activeId: null };
+    syncSidebarAccount();
+    refreshHomeAvatars();
     const list = $('#account-list');
     if (!list) return;
     list.innerHTML = '';
@@ -3073,13 +3193,17 @@ function updateGameUI(st, announce) {
   if (stateEl) {
     if (running) stateEl.textContent = `Rodando: ${st.versionId || ''}${st.pid ? ` (pid ${st.pid})` : ''}`;
     else if (st && st.exitCode !== null && st.exitCode !== undefined) stateEl.textContent = `Último código de saída: ${st.exitCode}`;
-    else stateEl.textContent = 'Nenhum jogo rodando';
+    else stateEl.textContent = 'Nenhum jogo em execução';
   }
+  const gameDot = $('#game-dot');
+  if (gameDot) gameDot.className = 'dot ' + (running ? 'busy' : 'ok');
+  const homeHello = $('#home-hello');
+  if (homeHello) homeHello.textContent = running ? 'Jogo em execução' : 'Pronto para iniciar';
 
   const play = $('#btn-play');
   if (play) {
     play.disabled = running || state.installing;
-    if (!state.installing) setPlayButtonLabel(running ? 'Rodando! 🎮' : 'JOGAR');
+    if (!state.installing) setPlayButtonLabel(running ? 'RODANDO...' : 'JOGAR MINECRAFT');
   }
   const stop = $('#btn-stop-game');
   if (stop) stop.disabled = !running;
@@ -3136,6 +3260,11 @@ if (typeof samu.onUpdateStatus === 'function') {
 if (typeof samu.updateStatus === 'function') {
   samu.updateStatus().then((st) => { if (st && st.state) renderUpdateStatus(st); }).catch(() => {});
 }
+
+['launch-version', 'launch-account'].forEach((id) => {
+  const el = $('#' + id);
+  if (el) el.addEventListener('change', syncHomeLaunchCards);
+});
 
 (async () => {
   bindContentScrollFallback();
