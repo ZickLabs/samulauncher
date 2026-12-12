@@ -10,25 +10,23 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZickLabs/samulauncher/releases/latest">
-    <img src="https://img.shields.io/badge/baixar-Windows%2010%2F11-4ade80?style=for-the-badge&logo=windows&logoColor=04150b" alt="Baixar para Windows" />
-  </a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.3-38bdf8?style=for-the-badge" alt="Versão 1.3.3" />
+  <img src="https://img.shields.io/badge/status-nova%20vers%C3%A3o%20em%20desenvolvimento-f5ba52?style=for-the-badge" alt="Nova versão em desenvolvimento" />
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-93a8a0?style=for-the-badge" alt="Licença MIT" />
 </p>
 
 ---
 
-## Baixar e jogar
+## 🚧 Nova versão em desenvolvimento
 
-1. Baixe o instalador na página de **[Releases](https://github.com/ZickLabs/samulauncher/releases/latest)**.
-2. Execute `SamuLauncher-Setup-1.3.3.exe` e conclua a instalação. O Setup tem cerca de 1 MB e baixa o pacote do app (~80 MB) do GitHub durante a instalação.
-3. Abra o SamuLauncher, crie sua conta offline e escolha a versão do Minecraft.
-4. Clique em **JOGAR**.
+Estamos trabalhando na próxima versão do SamuLauncher. Os instaladores e as releases antigas foram removidos temporariamente do GitHub, e o download também saiu do site oficial.
 
-O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. Você não precisa instalar Java nem configurar pastas manualmente.
+- A nova versão trará melhorias nas **skins do multiplayer**, mais estabilidade e ajustes de desempenho.
+- Ainda não há data de lançamento. Acompanhe este repositório e as [issues](https://github.com/ZickLabs/samulauncher/issues) para saber quando o download voltar.
+- Quem já tem o launcher instalado pode continuar jogando normalmente. As atualizações automáticas ficam pausadas até o novo lançamento.
 
-> Requisitos: Windows 10 ou 11, 64 bits. Conexão com a internet na instalação do launcher e na primeira instalação de cada versão.
+O código-fonte continua disponível em [`src/`](src/) para transparência e contribuições.
+
+> Requisitos: Windows 10 ou 11, 64 bits. O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário quando estiver em uso.
 
 ## O que o SamuLauncher faz
 
@@ -75,17 +73,15 @@ Em servidores offline, o servidor não conhece a textura da sua conta e os outro
 
 O comando exige o plugin no servidor e a permissão `skinsrestorer.command.set.url`. A textura publicada fica acessível publicamente em `textures.minecraft.net`; o SamuLauncher guarda a URL e a assinatura na conta ativa para reutilizar no servidor local de skins.
 
+A próxima versão está sendo preparada para tornar as skins no multiplayer mais automáticas para quem usa o SamuLauncher.
+
 ## Atualizações
 
-O SamuLauncher consulta este repositório a cada inicialização. Quando existe uma versão mais nova:
+Durante o desenvolvimento da nova versão, o download e as releases antigas foram removidos temporariamente. Quem já tem o SamuLauncher instalado pode continuar usando normalmente; a verificação automática de atualizações fica pausada até o próximo lançamento.
 
-1. o instalador é baixado em segundo plano;
-2. o launcher avisa que vai reiniciar;
-3. a nova versão é aplicada automaticamente.
+Quando a nova versão estiver pronta, ela será anunciada neste repositório e no [site oficial](https://zicklabs.github.io/samulauncher-site/), com o instalador e as notas de versão.
 
 Suas instâncias, contas, skins e configurações ficam em `%APPDATA%\.samulauncher` e são preservadas.
-
-> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.3.3 manualmente uma única vez. A partir da 1.2.0, as próximas versões são baixadas e aplicadas automaticamente.
 
 ## Discord
 
