@@ -1,4 +1,4 @@
-// SamuLauncher - monta a linha de comando do jogo exatamente como o launcher oficial e executa.
+// Zick Launcher - monta a linha de comando do jogo exatamente como o launcher oficial e executa.
 // Serve igual para vanilla, Fabric, Forge e NeoForge: o JSON da versão (com inheritsFrom já
 // resolvido) traz os argumentos de JVM/jogo do próprio loader, só precisamos substituir ${vars}.
 const path = require('path');
@@ -98,7 +98,7 @@ class GameLauncher {
       auth_access_token: account.accessToken || '0',
       auth_session: `token:${account.accessToken || '0'}:${account.uuid}`,
       auth_xuid: account.xuid || '0',
-      clientid: 'samulauncher',
+      clientid: 'zick-launcher',
       // contas offline usam "legacy"; com authlib-injector o jogo precisa de
       // "mojang" para buscar o perfil/texturas no servidor local de skins.
       user_type: opts.skinAgent ? 'mojang' : (account.type === 'msa' ? 'msa' : 'legacy'),
@@ -114,14 +114,14 @@ class GameLauncher {
       classpath_separator: path.delimiter,
       resolution_width: String(Number(opts.width) || Number(settings.width) || 854),
       resolution_height: String(Number(opts.height) || Number(settings.height) || 480),
-      launcher_name: 'SamuLauncher',
+      launcher_name: 'Zick Launcher',
       launcher_version: LAUNCHER_VERSION,
       user_properties: '{}',
       path: logFile ? path.join(this.root, 'assets', 'log_configs', logFile.id) : ''
     };
 
     // ---- JVM ----
-    const mem = Math.max(512, Math.round(Number(settings.memoryMb) || 2048));
+    const mem = Math.max(512, Math.round(Number(opts.memoryMb) || Number(settings.memoryMb) || 4096));
     const jvm = [`-Xmx${mem}M`, `-Xms${Math.min(512, mem)}M`, ...DEFAULT_GC_ARGS, ...SECURITY_ARGS];
 
     const versionJvm = this.expandArgs(version.arguments && version.arguments.jvm, vars);
@@ -137,15 +137,16 @@ class GameLauncher {
     }
     // versões antigas (1.12.2 e anteriores, Forge incluído) não trazem arguments.jvm
     if (!versionJvm.some(a => a.startsWith('-Djava.library.path='))) jvm.push(`-Djava.library.path=${nativesDir}`);
-    if (!versionJvm.some(a => a.startsWith('-Dminecraft.launcher.brand='))) jvm.push('-Dminecraft.launcher.brand=SamuLauncher');
+    if (!versionJvm.some(a => a.startsWith('-Dminecraft.launcher.brand='))) jvm.push('-Dminecraft.launcher.brand=Zick Launcher');
     if (!versionJvm.some(a => a.startsWith('-Dminecraft.launcher.version='))) jvm.push(`-Dminecraft.launcher.version=${LAUNCHER_VERSION}`);
     if (!versionJvm.includes('-cp') && !versionJvm.includes('-classpath')) jvm.push('-cp', classpath);
 
     if (logFile && version.logging.client.argument) {
       jvm.push(this.subst(version.logging.client.argument, vars));
     }
-    if (settings.extraJvmArgs) {
-      for (const a of String(settings.extraJvmArgs).split(/\s+/)) if (a) jvm.push(a);
+    const extraArgs = opts.extraJvmArgs !== undefined ? opts.extraJvmArgs : settings.extraJvmArgs;
+    if (extraArgs) {
+      for (const a of String(extraArgs).split(/\s+/)) if (a) jvm.push(a);
     }
 
     // ---- jogo ----

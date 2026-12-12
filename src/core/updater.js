@@ -1,4 +1,4 @@
-﻿// SamuLauncher - atualizador automático (GitHub Releases + electron-updater).
+﻿// Zick Launcher - atualizador automático (GitHub Releases + electron-updater).
 // Verifica uma nova versão ao abrir o launcher, baixa o instalador e reinicia.
 const { app } = require('electron');
 
@@ -9,6 +9,11 @@ let emit = () => {};
 let log = () => {};
 let isGameRunning = () => false;
 let installTimer = null;
+let currentChannel = 'stable';
+
+function isBetaVersion() {
+  return /-(beta|rc|alpha)/i.test(String(app.getVersion()));
+}
 
 function setStatus(patch) {
   status = { ...status, ...patch, at: Date.now() };
@@ -47,7 +52,9 @@ function initUpdater(options = {}) {
 
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.allowPrerelease = false;
+  currentChannel = options.channel === 'beta' ? 'beta' : 'stable';
+  autoUpdater.allowPrerelease = !!options.allowPrerelease || isBetaVersion();
+  autoUpdater.allowDowngrade = false;
   autoUpdater.logger = {
     info: (m) => log('[updater] ' + m),
     warn: (m) => log('[updater] ' + m),
@@ -123,7 +130,13 @@ async function checkForUpdates() {
 }
 
 function getUpdateStatus() {
-  return status;
+  return { ...status, channel: currentChannel };
 }
 
-module.exports = { initUpdater, checkForUpdates, getUpdateStatus };
+function setChannel(channel) {
+  currentChannel = String(channel || '').toLowerCase() === 'beta' ? 'beta' : 'stable';
+  if (autoUpdater) autoUpdater.allowPrerelease = currentChannel === 'beta' || isBetaVersion();
+  return getUpdateStatus();
+}
+
+module.exports = { initUpdater, checkForUpdates, getUpdateStatus, setChannel };

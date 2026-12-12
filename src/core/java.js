@@ -1,4 +1,4 @@
-// SamuLauncher - Java: detecção + download automático do Temurin (Adoptium)
+// Zick Launcher - Java: detecção + download automático do Temurin (Adoptium)
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');

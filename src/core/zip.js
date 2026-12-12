@@ -1,4 +1,4 @@
-// SamuLauncher - leitor/extrator de ZIP assíncrono e leve.
+// Zick Launcher - leitor/extrator de ZIP assíncrono e leve.
 // Usado por modpacks (.mrpack / .zip) sem dependências externas: lê o diretório
 // central, extrai entradas em streaming e limita caminhos/tamanhos por segurança.
 const fs = require('fs');

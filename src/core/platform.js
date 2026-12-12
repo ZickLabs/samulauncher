@@ -1,4 +1,4 @@
-// SamuLauncher - helpers de plataforma, regras (rules) do JSON da Mojang e coordenadas Maven
+// Zick Launcher - helpers de plataforma, regras (rules) do JSON da Mojang e coordenadas Maven
 const os = require('os');
 
 const OS_NAME = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'osx' : 'linux';

@@ -1,4 +1,4 @@
-﻿/* SamuLauncher - 3D Minecraft skin preview
+﻿/* Zick Launcher - 3D Minecraft skin preview
  * Software rasterizer: perspective-correct textures, z-buffer, slim/classic,
  * 64x32 legacy conversion and HD skins. No external dependencies.
  */

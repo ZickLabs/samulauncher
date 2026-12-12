@@ -1,4 +1,4 @@
-// SamuLauncher - catálogo de mods (Modrinth + CurseForge via api.curse.tools).
+// Zick Launcher - catálogo de mods (Modrinth + CurseForge via api.curse.tools).
 // Toda a rede/fs roda assíncrona no processo principal; a interface só recebe
 // resultados paginados e eventos de progresso leves.
 const fsp = require('fs/promises');
@@ -9,7 +9,7 @@ const { readZipJson, extractZip, safeJoin } = require('./zip');
 
 const MODRINTH = 'https://api.modrinth.com/v2';
 const CF = 'https://api.curse.tools/v1/cf';
-const UA = 'SamuLauncher/1.1 (+minecraft launcher)';
+const UA = 'ZickLauncher/2.0.0 (+https://github.com/ZickLabs/zick-launcher)';
 const TYPES = ['mod', 'modpack', 'resourcepack', 'shader'];
 const CF_CLASS = { mod: 6, modpack: 4471, resourcepack: 12, shader: 6552 };
 const CF_LOADER = { forge: 1, fabric: 4, quilt: 5, neoforge: 6 };
@@ -933,11 +933,11 @@ class ModsService {
     const instance = await this.instances.get(instanceId);
     if (!instance) throw new Error('Escolha uma instância.');
     const gameDir = this.instances.gameDir(instance.id);
-    const result = { mods: [], resourcepacks: [], shaderpacks: [], total: 0 };
+    const result = { mods: [], resourcepacks: [], shaderpacks: [], total: 0, disabledTotal: 0 };
     const kinds = [
-      ['mods', 'mods', /\.(jar|zip)$/i],
-      ['resourcepacks', 'resourcepacks', /\.zip$/i],
-      ['shaderpacks', 'shaderpacks', /\.zip$/i]
+      ['mods', 'mods', /\.(jar|zip)(\.disabled)?$/i],
+      ['resourcepacks', 'resourcepacks', /\.zip(\.disabled)?$/i],
+      ['shaderpacks', 'shaderpacks', /\.zip(\.disabled)?$/i]
     ];
     for (const [key, folder, ext] of kinds) {
       let entries = [];
@@ -946,7 +946,10 @@ class ModsService {
         if (!ent.isFile() || !ext.test(ent.name)) continue;
         let stat = null;
         try { stat = await fsp.stat(path.join(gameDir, folder, ent.name)); } catch { continue; }
-        result[key].push({ name: ent.name, size: stat.size, mtime: stat.mtimeMs });
+        const enabled = !/\.disabled$/i.test(ent.name);
+        const displayName = enabled ? ent.name : ent.name.replace(/\.disabled$/i, '');
+        result[key].push({ name: displayName, file: ent.name, enabled, size: stat.size, mtime: stat.mtimeMs });
+        if (!enabled) result.disabledTotal += 1;
       }
       result[key].sort((a, b) => a.name.localeCompare(b.name));
       result.total += result[key].length;
@@ -955,19 +958,42 @@ class ModsService {
     return result;
   }
 
-  async remove(input = {}) {
+  async setEnabled(input = {}) {
     const instance = await this.instances.get(input.instanceId);
     if (!instance) throw new Error('Instância não encontrada.');
     const folder = FOLDERS[input.kind];
     if (!folder) throw new Error('Tipo de conteúdo inválido.');
-    const name = String(input.name || '');
+    const name = String(input.name || '').replace(/\.disabled$/i, '');
     if (!name || name !== path.basename(name) || /[<>:"/\\|?*\u0000-\u001f]/.test(name)) {
       throw new Error('Nome de arquivo inválido.');
     }
     const ext = input.kind === 'mod' ? /\.(jar|zip)$/i : /\.zip$/i;
     if (!ext.test(name)) throw new Error('Extensão inválida.');
-    const target = path.join(this.instances.gameDir(instance.id), folder, name);
-    await fsp.rm(target, { force: false });
+    const dir = path.join(this.instances.gameDir(instance.id), folder);
+    const enabledPath = path.join(dir, name);
+    const disabledPath = enabledPath + '.disabled';
+    const wantEnabled = input.enabled !== false;
+    const from = wantEnabled ? disabledPath : enabledPath;
+    const to = wantEnabled ? enabledPath : disabledPath;
+    try { await fsp.access(from); } catch { return { changed: false, enabled: wantEnabled }; }
+    await fsp.rename(from, to);
+    return { changed: true, enabled: wantEnabled };
+  }
+
+  async remove(input = {}) {
+    const instance = await this.instances.get(input.instanceId);
+    if (!instance) throw new Error('Instância não encontrada.');
+    const folder = FOLDERS[input.kind];
+    if (!folder) throw new Error('Tipo de conteúdo inválido.');
+    const name = String(input.name || '').replace(/\.disabled$/i, '');
+    if (!name || name !== path.basename(name) || /[<>:"/\\|?*\u0000-\u001f]/.test(name)) {
+      throw new Error('Nome de arquivo inválido.');
+    }
+    const ext = input.kind === 'mod' ? /\.(jar|zip)$/i : /\.zip$/i;
+    if (!ext.test(name)) throw new Error('Extensão inválida.');
+    const dir = path.join(this.instances.gameDir(instance.id), folder);
+    await fsp.rm(path.join(dir, name), { force: true });
+    await fsp.rm(path.join(dir, name + '.disabled'), { force: true });
     return true;
   }
 }

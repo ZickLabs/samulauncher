@@ -1,4 +1,4 @@
-// SamuLauncher - recomendação de resolução da janela do jogo.
+// Zick Launcher - recomendação de resolução da janela do jogo.
 // Usa a área útil do monitor (sem barra de tarefas) e escolhe a maior
 // resolução comum que caiba com uma margem de segurança.
 const COMMON_RESOLUTIONS = [

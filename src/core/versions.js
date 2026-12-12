@@ -1,4 +1,4 @@
-// SamuLauncher - gerenciador de versões. Guarda o JSON ORIGINAL da Mojang/loader em
+// Zick Launcher - gerenciador de versões. Guarda o JSON ORIGINAL da Mojang/loader em
 // versions/<id>/<id>.json e resolve a herança (inheritsFrom) do mesmo jeito que o launcher oficial.
 const fsp = require('fs/promises');
 const path = require('path');

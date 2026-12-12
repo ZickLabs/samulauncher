@@ -1,4 +1,4 @@
-// SamuLauncher - instalador: client.jar, libraries, natives, assets e logging de QUALQUER versão
+// Zick Launcher - instalador: client.jar, libraries, natives, assets e logging de QUALQUER versão
 // (vanilla ou loader). Idempotente: só baixa o que falta.
 const fs = require('fs');
 const fsp = require('fs/promises');

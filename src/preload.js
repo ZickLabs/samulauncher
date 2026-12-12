@@ -1,4 +1,4 @@
-﻿// SamuLauncher - preload: ponte segura renderer -> main
+﻿// Zick Launcher - preload: ponte segura renderer -> main
 const { contextBridge, ipcRenderer } = require('electron');
 
 const call = (channel, payload) => ipcRenderer.invoke(channel, payload).then(r => {
@@ -6,25 +6,38 @@ const call = (channel, payload) => ipcRenderer.invoke(channel, payload).then(r =
   return r.data;
 });
 
-contextBridge.exposeInMainWorld('samu', {
-  // versÃµes
+const listen = (channel, cb) => {
+  const listener = (_e, payload) => { try { cb(payload); } catch { /* ignora */ } };
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
+contextBridge.exposeInMainWorld('zick', {
+  // versões
   listLocalVersions: () => call('versions:list'),
   listRemoteVersions: (includeSnapshots) => call('versions:remote', { includeSnapshots: !!includeSnapshots }),
   removeVersion: (id) => call('versions:remove', { id }),
 
-  // instalaÃ§Ã£o (vanilla)
+  // instalação (vanilla)
   installVersion: (id) => call('install:version', { id }),
 
-  // loaders (fabric | forge | neoforge)
+  // loaders (fabric | forge | neoforge | quilt)
   listLoaderVersions: (loader, gameVersion) => call('loaders:list', { loader, gameVersion }),
   installLoader: (loader, gameVersion, loaderVersion) => call('loaders:install', { loader, gameVersion, loaderVersion }),
 
-  // instâncias do jogador
+  // instâncias
   listInstances: () => call('instances:list'),
   createInstance: (data) => call('instances:create', data),
+  updateInstance: (id, patch) => call('instances:update', { ...(patch || {}), id }),
+  duplicateInstance: (id) => call('instances:duplicate', { id }),
   removeInstance: (id) => call('instances:remove', { id }),
   launchInstance: (id, opts) => call('instances:launch', { ...(opts || {}), id }),
   openInstanceDir: (id) => call('instances:openDir', { id }),
+  openInstanceSubdir: (id, subdir) => call('instances:openSubdir', { id, subdir }),
+  openInstanceFile: (id, path) => call('instances:openFile', { id, path }),
+  instanceWorlds: (id) => call('instances:worlds', { id }),
+  instanceScreenshots: (id) => call('instances:screenshots', { id }),
+  readInstanceImage: (id, path) => call('instances:readImage', { id, path }),
 
   // mods / conteúdo (Modrinth + CurseForge)
   searchMods: (input) => call('mods:search', input || {}),
@@ -34,11 +47,15 @@ contextBridge.exposeInMainWorld('samu', {
   cancelModJob: (id) => call('mods:cancel', { id }),
   listInstanceContent: (instanceId) => call('mods:installed', { instanceId }),
   removeInstanceContent: (input) => call('mods:remove', input || {}),
+  toggleInstanceContent: (input) => call('mods:toggle', input || {}),
   openInstanceContentDir: (instanceId) => call('mods:openDir', { instanceId }),
 
   // java
   javaStatus: () => call('java:status'),
   javaEnsure: (major) => call('java:ensure', { major }),
+  javaList: () => call('java:list'),
+  javaPick: () => call('java:pick'),
+  javaInspect: (path) => call('java:inspect', { path }),
 
   // contas
   listAccounts: () => call('accounts:list'),
@@ -66,23 +83,38 @@ contextBridge.exposeInMainWorld('samu', {
   launchGame: (opts) => call('game:launch', opts),
   stopGame: () => call('game:stop'),
   gameState: () => call('game:state'),
+  gameLogs: () => call('game:logs'),
 
-  // config
+  // configurações
   getSettings: () => call('settings:get'),
   saveSettings: (s) => call('settings:set', s),
   pickInstallDir: () => call('paths:pickInstallDir'),
 
+  // janela
+  windowMinimize: () => call('window:minimize'),
+  windowMaximize: () => call('window:maximize'),
+  windowClose: () => call('window:close'),
+  windowIsMaximized: () => call('window:isMaximized'),
+
+  // inicialização automática
+  autoLaunchStatus: () => call('app:autoLaunch:get'),
+  setAutoLaunch: (enabled) => call('app:autoLaunch:set', { enabled: !!enabled }),
+
   // util
   openRoot: () => call('paths:openRoot'),
   openGameDir: (versionId) => call('paths:openGameDir', { versionId }),
+  openUrl: (url) => call('app:openUrl', { url }),
   appInfo: () => call('app:info'),
   copyText: (text) => call('app:copyText', { text }),
   systemInfo: () => call('system:info'),
   displayInfo: () => call('display:info'),
+  storageInfo: () => call('storage:info'),
+  newsList: (force) => call('news:list', { force: !!force }),
 
   // atualizações
   updateStatus: () => call('update:status'),
   checkForUpdates: () => call('update:check'),
+  setUpdateChannel: (channel) => call('update:channel', { channel }),
 
   // Discord Rich Presence
   discordStatus: () => call('rpc:status'),
@@ -93,10 +125,11 @@ contextBridge.exposeInMainWorld('samu', {
   openDiscord: () => call('rpc:open-discord'),
 
   // eventos
-  onProgress: (cb) => ipcRenderer.on('samu:progress', (_e, p) => cb(p)),
-  onLog: (cb) => ipcRenderer.on('samu:log', (_e, line) => cb(line)),
-  onGameState: (cb) => ipcRenderer.on('samu:game-state', (_e, st) => cb(st)),
-  onModsProgress: (cb) => ipcRenderer.on('samu:mods-progress', (_e, job) => cb(job)),
-  onUpdateStatus: (cb) => ipcRenderer.on('samu:update-status', (_e, st) => cb(st)),
-  onDiscordStatus: (cb) => ipcRenderer.on('samu:discord-status', (_e, st) => cb(st))
+  onProgress: (cb) => listen('zick:progress', cb),
+  onLog: (cb) => listen('zick:log', cb),
+  onGameState: (cb) => listen('zick:game-state', cb),
+  onModsProgress: (cb) => listen('zick:mods-progress', cb),
+  onUpdateStatus: (cb) => listen('zick:update-status', cb),
+  onDiscordStatus: (cb) => listen('zick:discord-status', cb),
+  onWindowMaximized: (cb) => listen('zick:window-maximized', cb)
 });

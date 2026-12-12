@@ -1,4 +1,4 @@
-// SamuLauncher - mod loaders: Fabric, Forge e NeoForge
+// Zick Launcher - mod loaders: Fabric, Forge e NeoForge
 //
 //  Fabric   -> baixa o perfil oficial (meta.fabricmc.net .../profile/json), que usa inheritsFrom.
 //  Forge    -> baixa o instalador OFICIAL e roda "java -jar installer.jar --installClient <pasta>".

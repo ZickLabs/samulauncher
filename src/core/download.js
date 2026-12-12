@@ -1,4 +1,4 @@
-// SamuLauncher - rede: download em streaming com sha1, mirrors, retry e progresso
+// Zick Launcher - rede: download em streaming com sha1, mirrors, retry e progresso
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
@@ -7,7 +7,7 @@ const http = require('http');
 const https = require('https');
 const { pipeline } = require('stream/promises');
 
-const UA = 'SamuLauncher/1.1 (+minecraft launcher)';
+const UA = 'ZickLauncher/2.0.0 (+https://github.com/ZickLabs/zick-launcher)';
 
 function httpError(code, url) {
   const e = new Error(`HTTP ${code} em ${url}`);

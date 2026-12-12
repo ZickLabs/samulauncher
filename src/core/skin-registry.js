@@ -1,9 +1,9 @@
-// SamuLauncher - catálogo de skins para servidores offline.
+// Zick Launcher - catálogo de skins para servidores offline.
 //
 // O cliente do jogo pergunta ao authlib-injector quem é cada jogador. O
 // authlib-injector repassa essa consulta para o servidor Yggdrasil local do
 // launcher. Este catálogo diz qual textura cada UUID offline deve receber,
-// então a skin aparece para todos que usam o SamuLauncher, sem plugin.
+// então a skin aparece para todos que usam o Zick Launcher, sem plugin.
 //
 // O catálogo é público e fica nas issues abertas do repositório do site:
 //   título: [skin] NomeDoJogador
@@ -16,7 +16,7 @@ const path = require('path');
 const { fetchBuffer } = require('./download');
 const { offlineUuid } = require('./accounts');
 
-const REPO = 'ZickLabs/samulauncher-site';
+const REPO = 'ZickLabs/zick-launcher-site';
 const ISSUES_URL = `https://api.github.com/repos/${REPO}/issues?state=open&per_page=100&sort=created&direction=desc`;
 const NEW_ISSUE_URL = `https://github.com/${REPO}/issues/new`;
 const TITLE_PREFIX = '[skin]';
@@ -293,13 +293,13 @@ class SkinRegistry {
     const data = this.buildIssueData(account);
     if (!data) return '';
     return [
-      'Skin publicada pelo SamuLauncher.',
+      'Skin publicada pelo Zick Launcher.',
       '',
       '<!-- samu-skin',
       JSON.stringify(data, null, 2),
       '-->',
       '',
-      'Ao enviar esta issue, a skin entra no catálogo do SamuLauncher.',
+      'Ao enviar esta issue, a skin entra no catálogo do Zick Launcher.',
       'Feche a issue para remover a skin do catálogo.'
     ].join('\n');
   }

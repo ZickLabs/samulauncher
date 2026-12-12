@@ -1,4 +1,4 @@
-// SamuLauncher - processo principal
+// Zick Launcher - processo principal
 // Fechou a janela, acabou o app. Sem tray, sem segundo plano, sem "Mostrar ícones ocultos".
 const { app, BrowserWindow, ipcMain, dialog, shell, screen, clipboard } = require('electron');
 const path = require('path');
@@ -8,7 +8,7 @@ const os = require('os');
 const crypto = require('crypto');
 
 // ---- log de diagnóstico gravado em disco (útil p/ descobrir falhas silenciosas) ----
-const LOG = path.join(os.tmpdir(), 'samulauncher-boot.log');
+const LOG = path.join(os.tmpdir(), 'zicklauncher-boot.log');
 function bootLog(msg) {
   try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${msg}\n`); } catch {}
 }
@@ -34,6 +34,8 @@ const { DiscordPresence, CLIENT_ID: DISCORD_CLIENT_ID } = require('./core/rpc');
 let win = null;
 let RPC = null;
 let discordRetryTimer = null;
+let playSession = null;
+let gameWasRunning = false;
 
 // Uma instância só: duas janelas abertas podem disputar accounts.json/settings.json e
 // iniciar dois jogos ao mesmo tempo.
@@ -48,34 +50,72 @@ app.on('second-instance', () => {
 
 // ---- pasta de instalação (settings.json fica SEMPRE na pasta padrão, senão não dá para achá-lo de volta) ----
 let customRoot = null;
+function appDataBase() {
+  return process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+}
 function defaultRoot() {
-  const base = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-  return path.join(base, '.samulauncher');
+  return path.join(appDataBase(), '.zicklauncher');
+}
+function legacyRoot() {
+  return path.join(appDataBase(), '.samulauncher');
 }
 const settingsFile = () => path.join(defaultRoot(), 'settings.json');
 function isDirectory(p) {
   try { return fs.statSync(p).isDirectory(); } catch { return false; }
 }
-const THEME_IDS = new Set(['esmeralda', 'ametista', 'oceano', 'sakura', 'ambar', 'nebula']);
+const THEME_IDS = new Set(['roxo', 'neon', 'azul', 'rosa', 'verde', 'ambar', 'gelo']);
+const THEME_ALIASES = { esmeralda: 'verde', ametista: 'roxo', oceano: 'azul', sakura: 'rosa', nebula: 'neon' };
 const PERF_MODES = new Set(['auto', 'on', 'off']);
+const UPDATE_CHANNELS = new Set(['stable', 'beta']);
 function readSettings() {
   try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); }
-  catch { return { memoryMb: 2048, extraJvmArgs: '', installDir: null, theme: 'esmeralda' }; }
+  catch { return { memoryMb: 4096, extraJvmArgs: '', installDir: null, theme: 'roxo' }; }
 }
 function normalizeSettings(input) {
   const base = readSettings();
   const s = (input && typeof input === 'object') ? input : {};
   const out = { ...base, ...s };
-  out.memoryMb = Math.max(512, Math.min(32768, Math.round(Number(out.memoryMb) || 2048)));
+  out.memoryMb = Math.max(512, Math.min(32768, Math.round(Number(out.memoryMb) || 4096)));
   out.extraJvmArgs = String(out.extraJvmArgs || '').trim();
   out.width = Math.max(320, Math.min(7680, Math.round(Number(out.width) || 854)));
   out.height = Math.max(240, Math.min(4320, Math.round(Number(out.height) || 480)));
   out.closeOnLaunch = !!out.closeOnLaunch;
+  out.fullscreen = !!out.fullscreen;
+  out.autoLaunch = !!out.autoLaunch;
   out.installDir = out.installDir ? String(out.installDir) : null;
-  out.theme = THEME_IDS.has(String(out.theme || '').toLowerCase()) ? String(out.theme).toLowerCase() : 'esmeralda';
+  out.javaPath = out.javaPath ? String(out.javaPath) : '';
+  const rawTheme = String(out.theme || 'roxo').toLowerCase();
+  out.theme = THEME_IDS.has(THEME_ALIASES[rawTheme] || rawTheme) ? (THEME_ALIASES[rawTheme] || rawTheme) : 'roxo';
   out.performanceMode = PERF_MODES.has(String(out.performanceMode || '').toLowerCase()) ? String(out.performanceMode).toLowerCase() : 'auto';
   out.discordRpc = ['on', 'ask', 'off'].includes(String(out.discordRpc || '').toLowerCase()) ? String(out.discordRpc).toLowerCase() : 'ask';
+  out.updateChannel = UPDATE_CHANNELS.has(String(out.updateChannel || '').toLowerCase())
+    ? String(out.updateChannel).toLowerCase()
+    : (/-(?:beta|rc|alpha)/i.test(String(app.getVersion())) ? 'beta' : 'stable');
+  out.autoLaunch = app.isPackaged ? !!out.autoLaunch : false;
+  out.language = 'pt-BR';
   return out;
+}
+
+/** Primeira execução do Zick Launcher: reaproveita a pasta de dados do SamuLauncher. */
+function migrateLegacyData() {
+  try {
+    if (fs.existsSync(settingsFile())) return;
+    const oldFile = path.join(legacyRoot(), 'settings.json');
+    if (!fs.existsSync(oldFile)) return;
+    let old = {};
+    try { old = JSON.parse(fs.readFileSync(oldFile, 'utf8')); } catch { old = {}; }
+    const next = normalizeSettings({
+      ...old,
+      // Reaproveita versões, bibliotecas, assets, contas e skins já baixadas.
+      installDir: old.installDir || legacyRoot(),
+      theme: 'roxo'
+    });
+    fs.mkdirSync(defaultRoot(), { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
+    bootLog('dados do SamuLauncher migrados para ' + next.installDir);
+  } catch (err) {
+    bootLog('migração do SamuLauncher falhou: ' + ((err && err.message) || err));
+  }
 }
 
 // ---- Discord Rich Presence (preferência + conexão automática) ----
@@ -147,11 +187,111 @@ function sendProgress(payload) {
   if (payload && (payload.stage === 'done' || payload.pct === 100 || payload.error)) {
     bootLog(`progresso: ${payload.stage} ${payload.pct}% ${payload.detail || ''}`);
   }
-  sendToRenderer('samu:progress', payload);
+  sendToRenderer('zick:progress', payload);
 }
 function sendLog(line) {
-  sendToRenderer('samu:log', line);
+  const text = String(line == null ? '' : line);
+  logHistory.push({ at: Date.now(), line: text });
+  if (logHistory.length > 3000) logHistory.splice(0, logHistory.length - 3000);
+  sendToRenderer('zick:log', text);
 }
+const logHistory = [];
+
+// ---- notícias (GitHub Releases) ----
+let newsCache = { at: 0, items: [], error: '', repo: '' };
+async function fetchNews(force = false) {
+  if (!force && newsCache.at && Date.now() - newsCache.at < 5 * 60 * 1000) return newsCache;
+  const repos = ['ZickLabs/zick-launcher', 'ZickLabs/samulauncher'];
+  let lastError = '';
+  for (const repo of repos) {
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=8`, {
+        headers: { 'User-Agent': 'ZickLauncher/2.0.0', Accept: 'application/vnd.github+json' }
+      });
+      if (!res.ok) { lastError = `GitHub respondeu ${res.status}`; continue; }
+      const data = await res.json();
+      if (!Array.isArray(data)) { lastError = 'Resposta inesperada do GitHub'; continue; }
+      newsCache = {
+        at: Date.now(),
+        repo,
+        error: '',
+        items: data.map(r => ({
+          id: r.id,
+          tag: r.tag_name || '',
+          name: r.name || r.tag_name || 'Release',
+          body: String(r.body || '').slice(0, 12000),
+          publishedAt: r.published_at || r.created_at || '',
+          prerelease: !!r.prerelease,
+          draft: !!r.draft,
+          url: r.html_url || '',
+          assets: (r.assets || []).map(a => ({ name: a.name, size: a.size, downloads: a.download_count }))
+        })).filter(r => !r.draft)
+      };
+      return newsCache;
+    } catch (err) {
+      lastError = String((err && err.message) || err);
+    }
+  }
+  newsCache = { at: Date.now(), repo: '', items: [], error: lastError || 'Não foi possível carregar as novidades.' };
+  return newsCache;
+}
+
+// ---- tamanho das pastas (armazenamento) ----
+async function folderSize(dir, budget = { files: 120000 }) {
+  let total = 0;
+  let files = 0;
+  async function walk(current) {
+    if (budget.files <= 0) return;
+    let entries = [];
+    try { entries = await fsp.readdir(current, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (budget.files <= 0) break;
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        await walk(full);
+      } else if (entry.isFile()) {
+        try {
+          const st = await fsp.stat(full);
+          total += st.size;
+          files += 1;
+          budget.files -= 1;
+        } catch { /* ignora */ }
+      }
+    }
+  }
+  await walk(dir);
+  return { bytes: total, files };
+}
+
+function autoLaunchStatus() {
+  try {
+    const st = app.getLoginItemSettings();
+    return { enabled: !!st.openAtLogin, supported: app.isPackaged };
+  } catch {
+    return { enabled: false, supported: false };
+  }
+}
+
+function applyAutoLaunch(enabled) {
+  if (!app.isPackaged) throw new Error('A inicialização automática fica disponível na versão instalada.');
+  app.setLoginItemSettings({
+    openAtLogin: !!enabled,
+    path: process.execPath,
+    args: []
+  });
+  return autoLaunchStatus();
+}
+
+function safeRelative(base, rel) {
+  const clean = String(rel || '').replace(/\\/g, '/');
+  if (!clean || clean.includes('\0')) throw new Error('Caminho inválido.');
+  const full = path.resolve(base, clean);
+  const root = path.resolve(base);
+  if (full !== root && !full.startsWith(root + path.sep)) throw new Error('Caminho fora da instância.');
+  return full;
+}
+
+const INSTANCE_SUBDIRS = new Set(['', 'mods', 'resourcepacks', 'shaderpacks', 'saves', 'screenshots', 'logs', 'config', 'crash-reports', 'saves/backups']);
 function buildServices() {
   if (S && S.skinServer) { try { S.skinServer.stop(); } catch { /* ignora */ } }
   const root = ROOT();
@@ -164,14 +304,24 @@ function buildServices() {
   const skins = new SkinManager(root);
   const instances = new InstanceStore(root, { log: sendLog });
   const launcher = new GameLauncher({ root, log: sendLog, installer, getSettings: readSettings });
-  launcher.onChange((st) => { sendToRenderer('samu:game-state', st); syncDiscordGame(st); });
+  launcher.onChange((st) => {
+    if (!st.running && gameWasRunning && playSession) {
+      const session = playSession;
+      playSession = null;
+      const elapsed = Math.max(0, Date.now() - session.startedAt);
+      if (elapsed > 3000) S.instances.addPlaytime(session.id, elapsed).catch(() => {});
+    }
+    gameWasRunning = !!st.running;
+    sendToRenderer('zick:game-state', st);
+    syncDiscordGame(st);
+  });
   const skinRegistry = new SkinRegistry(root, sendLog);
   const skinServer = new SkinServer(root, sendLog, { registry: skinRegistry });
   const mods = new ModsService({
     root,
     instances,
     log: sendLog,
-    onProgress: (job) => sendToRenderer('samu:mods-progress', job)
+    onProgress: (job) => sendToRenderer('zick:mods-progress', job)
   });
   S = { root, versions, installer, java, loaders, accounts, skins, instances, launcher, skinRegistry, skinServer, mods };
   // Aquece o catálogo em segundo plano; a interface e o jogo aguardam se
@@ -190,13 +340,18 @@ async function exclusive(fn) {
 function createWindow() {
   bootLog('createWindow chamado');
   win = new BrowserWindow({
-    width: 1360,
-    height: 820,
-    minWidth: 1024,
-    minHeight: 680,
-    title: 'SamuLauncher',
+    width: 1380,
+    height: 860,
+    minWidth: 1080,
+    minHeight: 700,
+    title: 'Zick Launcher',
     icon: path.join(__dirname, '..', 'assets', 'icon.ico'),
-    backgroundColor: '#04080a',
+    backgroundColor: '#06060a',
+    frame: false,
+    thickFrame: true,
+    hasShadow: true,
+    roundedCorners: true,
+    show: false,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -206,10 +361,21 @@ function createWindow() {
       spellcheck: false
     }
   });
+  win.setMenu(null);
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'))
     .then(() => bootLog('index.html carregado'))
     .catch(e => bootLog('ERRO loadFile: ' + e.message));
+  win.once('ready-to-show', () => { if (win && !win.isDestroyed()) win.show(); });
+  const sendMax = () => { try { sendToRenderer('zick:window-maximized', win.isMaximized()); } catch { /* ignora */ } };
+  win.on('maximize', sendMax);
+  win.on('unmaximize', sendMax);
+  win.on('enter-full-screen', sendMax);
+  win.on('leave-full-screen', sendMax);
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    return { action: 'deny' };
+  });
   win.on('closed', () => { win = null; });
 }
 
@@ -228,14 +394,15 @@ function wire(channel, handler) {
 app.whenReady().then(() => {
   if (!gotLock) return;
   bootLog('whenReady disparou');
-  if (process.platform === 'win32') app.setAppUserModelId('com.samu.samulauncher');
+  migrateLegacyData();
+  if (process.platform === 'win32') app.setAppUserModelId('com.zicklabs.zicklauncher');
   loadCustomRoot();
   buildServices();
   RPC = new DiscordPresence({
     clientId: DISCORD_CLIENT_ID,
     log: bootLog,
     onStatus: (st) => {
-      sendToRenderer('samu:discord-status', st);
+      sendToRenderer('zick:discord-status', st);
       if (st && st.connected) clearDiscordRetry();
       // Queda espontânea (Discord fechou): tenta reconectar se a preferência for automática.
       if (st && !st.connected && !st.connecting && !st.lastError) {
@@ -256,17 +423,37 @@ app.whenReady().then(() => {
     if (!versionId) throw new Error('Nenhuma versão selecionada.');
     const account = await S.accounts.getActive();
     if (!account) throw new Error('Nenhuma conta selecionada. Adicione um jogador na aba Contas.');
+    const settings = normalizeSettings(readSettings());
+    const instance = opts.instanceId ? await S.instances.get(opts.instanceId) : null;
+    const instanceConfig = (instance && instance.settings && typeof instance.settings === 'object') ? instance.settings : {};
     const pre = await S.versions.resolve(versionId);
-    const javaPath = await S.java.ensureForMajor(pre.javaMajor);
+
+    let javaPath = '';
+    const customJava = String(instanceConfig.javaPath || opts.javaPath || settings.javaPath || '').trim();
+    if (customJava) {
+      if (!fs.existsSync(customJava)) throw new Error('O Java personalizado configurado não existe mais: ' + customJava);
+      javaPath = customJava;
+    } else {
+      javaPath = await S.java.ensureForMajor(pre.javaMajor);
+    }
+
     const version = await S.installer.ensureReady(versionId);
     let launchAccount = account;
-    let launchOpts = opts;
+    const launchOpts = {
+      ...opts,
+      width: instanceConfig.width || opts.width || settings.width,
+      height: instanceConfig.height || opts.height || settings.height,
+      memoryMb: instanceConfig.memoryMb || opts.memoryMb || settings.memoryMb,
+      extraJvmArgs: instanceConfig.extraJvmArgs !== undefined ? instanceConfig.extraJvmArgs : (opts.extraJvmArgs !== undefined ? opts.extraJvmArgs : settings.extraJvmArgs),
+      fullscreen: instanceConfig.fullscreen !== undefined ? !!instanceConfig.fullscreen : (opts.fullscreen !== undefined ? !!opts.fullscreen : settings.fullscreen),
+      server: instanceConfig.server || opts.server || ''
+    };
     const hasLocalSkin = !!(account.skin && account.skin.name);
     if (account.type !== 'msa' && hasLocalSkin && supportsSkinAgent(version)) {
       try {
         const agent = await S.skinServer.prepareForAccount(account);
         launchAccount = { ...account, accessToken: agent.accessToken };
-        launchOpts = { ...opts, skinAgent: agent };
+        launchOpts.skinAgent = agent;
         const skinLabel = account.skin && account.skin.name ? `skin "${account.skin.name}"` : 'skin padrão';
         sendLog(`[skins] ${account.username}: ${skinLabel} via servidor local.`);
       } catch (err) {
@@ -274,7 +461,11 @@ app.whenReady().then(() => {
       }
     }
     const result = await S.launcher.launch(version, launchAccount, javaPath, launchOpts);
-    if (readSettings().closeOnLaunch) {
+    if (instance) {
+      playSession = { id: instance.id, startedAt: Date.now() };
+      await S.instances.touch(instance.id);
+    }
+    if (settings.closeOnLaunch) {
       if (launchOpts.skinAgent) {
         // O servidor local precisa continuar vivo para o jogo baixar a skin.
         sendLog('[skins] O launcher permanece aberto para manter o servidor de skins ativo durante o jogo.');
@@ -559,7 +750,8 @@ app.whenReady().then(() => {
     if (S.launcher.getState().running) throw new Error('Feche o jogo antes de alterar as configurações.');
     if (busy) throw new Error('Aguarde a instalação terminar antes de alterar as configurações.');
     const before = ROOT();
-    const beforePref = normalizeSettings(readSettings()).discordRpc;
+    const beforeSettings = normalizeSettings(readSettings());
+    const beforePref = beforeSettings.discordRpc;
     const next = normalizeSettings(input);
     const nextCustom = (next.installDir && isDirectory(next.installDir)) ? next.installDir : null;
     if (S.mods && S.mods.hasActive() && (nextCustom || defaultRoot()) !== before) {
@@ -569,6 +761,12 @@ app.whenReady().then(() => {
     fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
     customRoot = nextCustom;
     if (ROOT() !== before) buildServices(); // nova pasta: recria os serviços na hora, sem reiniciar
+    if (next.autoLaunch !== beforeSettings.autoLaunch) {
+      try { applyAutoLaunch(next.autoLaunch); } catch (err) { bootLog('[autoLaunch] ' + ((err && err.message) || err)); }
+    }
+    if (next.updateChannel !== beforeSettings.updateChannel) {
+      try { updater.setChannel(next.updateChannel); } catch { /* ignora */ }
+    }
     if (next.discordRpc !== beforePref && RPC) {
       if (next.discordRpc === 'on') {
         RPC.connect().catch((err) => bootLog('[discord] ' + ((err && err.message) || err)));
@@ -643,7 +841,17 @@ app.whenReady().then(() => {
     shell.openPath(mods);
     return mods;
   });
-  wire('app:info', () => ({ version: app.getVersion(), root: ROOT(), platform: process.platform, packaged: app.isPackaged }));
+  wire('app:info', () => ({
+    version: app.getVersion(),
+    isPrerelease: /-(beta|rc|alpha)/i.test(String(app.getVersion())),
+    root: ROOT(),
+    defaultRoot: defaultRoot(),
+    platform: process.platform,
+    arch: process.arch,
+    packaged: app.isPackaged,
+    repo: 'ZickLabs/zick-launcher',
+    site: 'https://zicklabs.github.io/zick-launcher-site/'
+  }));
   wire('app:copyText', ({ text } = {}) => { clipboard.writeText(String(text || '')); return true; });
   wire('system:info', () => {
     const cpus = os.cpus() || [];
@@ -684,15 +892,194 @@ app.whenReady().then(() => {
     };
   });
 
+  // ---- janela sem moldura ----
+  wire('window:minimize', () => { if (win && !win.isDestroyed()) win.minimize(); return true; });
+  wire('window:maximize', () => {
+    if (!win || win.isDestroyed()) return false;
+    if (win.isMaximized()) win.unmaximize(); else win.maximize();
+    return win.isMaximized();
+  });
+  wire('window:close', () => { if (win && !win.isDestroyed()) win.close(); return true; });
+  wire('window:isMaximized', () => !!(win && !win.isDestroyed() && win.isMaximized()));
+
+  // ---- inicialização automática ----
+  wire('app:autoLaunch:get', () => autoLaunchStatus());
+  wire('app:autoLaunch:set', ({ enabled } = {}) => applyAutoLaunch(!!enabled));
+
+  // ---- instâncias: editar, duplicar, mundos e capturas ----
+  wire('instances:update', ({ id, ...patch } = {}) => S.instances.update(id, patch));
+  wire('instances:duplicate', async ({ id } = {}) => {
+    if (busy) throw new Error('Aguarde a instalação terminar antes de duplicar uma instância.');
+    if (S.launcher.getState().running) throw new Error('Feche o jogo antes de duplicar uma instância.');
+    return S.instances.duplicate(id);
+  });
+  wire('instances:worlds', async ({ id } = {}) => {
+    const inst = await S.instances.get(id);
+    if (!inst) throw new Error('Instância não encontrada.');
+    const base = S.instances.gameDir(inst.id);
+    const saves = path.join(base, 'saves');
+    let entries = [];
+    try { entries = await fsp.readdir(saves, { withFileTypes: true }); } catch { return { worlds: [] }; }
+    const worlds = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const dir = path.join(saves, entry.name);
+      let st = null;
+      try { st = await fsp.stat(path.join(dir, 'level.dat')); } catch { continue; }
+      let icon = '';
+      try {
+        const iconPath = path.join(dir, 'icon.png');
+        const iconStat = await fsp.stat(iconPath);
+        if (iconStat.size <= 2 * 1024 * 1024) {
+          icon = 'data:image/png;base64,' + (await fsp.readFile(iconPath)).toString('base64');
+        }
+      } catch { /* mundo sem ícone */ }
+      let folderStat = null;
+      try { folderStat = await fsp.stat(dir); } catch { /* ignora */ }
+      worlds.push({
+        name: entry.name,
+        folder: entry.name,
+        icon,
+        lastPlayed: st ? st.mtimeMs : 0,
+        modified: folderStat ? folderStat.mtimeMs : (st ? st.mtimeMs : 0)
+      });
+    }
+    worlds.sort((a, b) => b.modified - a.modified);
+    return { worlds };
+  });
+  wire('instances:screenshots', async ({ id } = {}) => {
+    const inst = await S.instances.get(id);
+    if (!inst) throw new Error('Instância não encontrada.');
+    const base = S.instances.gameDir(inst.id);
+    const folder = path.join(base, 'screenshots');
+    let entries = [];
+    try { entries = await fsp.readdir(folder, { withFileTypes: true }); } catch { return { screenshots: [] }; }
+    const screenshots = [];
+    for (const entry of entries) {
+      if (!entry.isFile() || !/\.(png|jpe?g|webp)$/i.test(entry.name)) continue;
+      let st = null;
+      try { st = await fsp.stat(path.join(folder, entry.name)); } catch { continue; }
+      screenshots.push({
+        name: entry.name,
+        path: 'screenshots/' + entry.name,
+        size: st.size,
+        modified: st.mtimeMs
+      });
+    }
+    screenshots.sort((a, b) => b.modified - a.modified);
+    return { screenshots };
+  });
+  wire('instances:readImage', async ({ id, path: rel } = {}) => {
+    const inst = await S.instances.get(id);
+    if (!inst) throw new Error('Instância não encontrada.');
+    const full = safeRelative(S.instances.gameDir(inst.id), rel);
+    if (!/\.(png|jpe?g|webp)$/i.test(full)) throw new Error('Formato de imagem inválido.');
+    const st = await fsp.stat(full);
+    if (st.size > 30 * 1024 * 1024) throw new Error('Imagem muito grande.');
+    const ext = path.extname(full).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    return 'data:' + mime + ';base64,' + (await fsp.readFile(full)).toString('base64');
+  });
+  wire('instances:openSubdir', async ({ id, subdir } = {}) => {
+    const inst = await S.instances.get(id);
+    if (!inst) throw new Error('Instância não encontrada.');
+    const sub = String(subdir || '').replace(/\\/g, '/');
+    if (!INSTANCE_SUBDIRS.has(sub)) throw new Error('Pasta inválida.');
+    const dir = sub ? safeRelative(S.instances.gameDir(inst.id), sub) : S.instances.gameDir(inst.id);
+    await fsp.mkdir(dir, { recursive: true });
+    await shell.openPath(dir);
+    return dir;
+  });
+  wire('instances:openFile', async ({ id, path: rel } = {}) => {
+    const inst = await S.instances.get(id);
+    if (!inst) throw new Error('Instância não encontrada.');
+    const full = safeRelative(S.instances.gameDir(inst.id), rel);
+    const st = await fsp.stat(full);
+    if (st.isDirectory()) { await shell.openPath(full); return true; }
+    shell.showItemInFolder(full);
+    return true;
+  });
+
+  // ---- conteúdo: ativar/desativar sem apagar ----
+  wire('mods:toggle', (input) => S.mods.setEnabled(input || {}));
+
+  // ---- Java personalizado ----
+  wire('java:list', async () => {
+    const status = await S.java.status();
+    const settings = normalizeSettings(readSettings());
+    let custom = null;
+    if (settings.javaPath && fs.existsSync(settings.javaPath)) {
+      try {
+        custom = { path: settings.javaPath, major: await S.java.detectMajor(settings.javaPath) };
+      } catch {
+        custom = { path: settings.javaPath, major: null };
+      }
+    }
+    return { ...status, custom };
+  });
+  wire('java:pick', async () => {
+    const r = await dialog.showOpenDialog(win, {
+      title: 'Escolha o java.exe que o Zick Launcher deve usar',
+      properties: ['openFile'],
+      filters: [{ name: 'Java', extensions: process.platform === 'win32' ? ['exe'] : ['*'] }]
+    });
+    if (r.canceled || !r.filePaths.length) return null;
+    const javaExe = r.filePaths[0];
+    let major = null;
+    try { major = await S.java.detectMajor(javaExe); } catch { /* não é um Java válido */ }
+    if (!major) throw new Error('Esse arquivo não parece ser um Java válido.');
+    return { path: javaExe, major };
+  });
+  wire('java:inspect', async ({ path: javaExe } = {}) => {
+    const value = String(javaExe || '').trim();
+    if (!value || !fs.existsSync(value)) throw new Error('Arquivo de Java não encontrado.');
+    const major = await S.java.detectMajor(value);
+    if (!major) throw new Error('Esse arquivo não parece ser um Java válido.');
+    return { path: value, major };
+  });
+
+  // ---- novidades ----
+  wire('news:list', ({ force } = {}) => fetchNews(!!force));
+
+  // ---- armazenamento ----
+  wire('storage:info', async () => {
+    const root = ROOT();
+    const names = ['versions', 'libraries', 'assets', 'runtime', 'instances', 'game'];
+    const items = [];
+    let total = 0;
+    for (const name of names) {
+      const dir = path.join(root, name);
+      if (!isDirectory(dir)) continue;
+      const size = await folderSize(dir);
+      items.push({ name, ...size });
+      total += size.bytes;
+    }
+    return { root, items, total };
+  });
+
+  // ---- links externos ----
+  wire('app:openUrl', async ({ url } = {}) => {
+    const value = String(url || '').trim();
+    if (!/^https?:\/\//i.test(value)) throw new Error('Link inválido.');
+    await shell.openExternal(value);
+    return true;
+  });
+
+  // ---- logs ----
+  wire('game:logs', () => logHistory.slice(-1500));
+
   // ---- atualizações ----
   wire('update:status', () => updater.getUpdateStatus());
   wire('update:check', () => updater.checkForUpdates());
+  wire('update:channel', ({ channel } = {}) => updater.setChannel(channel));
 
   createWindow();
   updater.initUpdater({
     log: sendLog,
-    onStatus: (st) => sendToRenderer('samu:update-status', st),
-    isGameRunning: () => !!(S && S.launcher && S.launcher.getState().running)
+    onStatus: (st) => sendToRenderer('zick:update-status', st),
+    isGameRunning: () => !!(S && S.launcher && S.launcher.getState().running),
+    allowPrerelease: normalizeSettings(readSettings()).updateChannel === 'beta',
+    channel: normalizeSettings(readSettings()).updateChannel
   });
   // Preferência "conectar automaticamente": tenta assim que a janela abre e,
   // se o Discord ainda não estiver aberto, tenta de novo a cada 30 s.

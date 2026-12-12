@@ -1,4 +1,4 @@
-// SamuLauncher - skins: upload para contas Mojang + preview local para offline
+// Zick Launcher - skins: upload para contas Mojang + preview local para offline
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
@@ -8,7 +8,7 @@ const { fetchBuffer } = require('./download');
 
 const MINECRAFT_SERVICES = 'https://api.minecraftservices.com';
 const MINESKIN_API = 'https://api.mineskin.org/v2/generate';
-const MINESKIN_UA = 'SamuLauncher/1.3.3 (+https://github.com/ZickLabs/samulauncher)';
+const MINESKIN_UA = 'ZickLauncher/2.0.0 (+https://github.com/ZickLabs/zick-launcher)';
 
 function mineSkinCommand(entry) {
   const variant = entry && entry.variant === 'slim' ? 'slim' : 'classic';
@@ -45,7 +45,7 @@ function uploadToMineSkin(buf, variant, name) {
     );
     const body = Buffer.concat([
       field('variant', variant === 'slim' ? 'slim' : 'classic'),
-      field('name', String(name || 'SamuLauncher').slice(0, 48)),
+      field('name', String(name || 'Zick Launcher').slice(0, 48)),
       field('visibility', 'public'),
       Buffer.from(
         `--${boundary}\r\n` +
@@ -267,7 +267,7 @@ class SkinManager {
     if (this._mineSkinPending.has(key)) return this._mineSkinPending.get(key);
 
     const label = (() => {
-      try { return path.basename(skinPath, path.extname(skinPath)); } catch { return 'SamuLauncher'; }
+      try { return path.basename(skinPath, path.extname(skinPath)); } catch { return 'Zick Launcher'; }
     })();
 
     const attempt = (async () => {

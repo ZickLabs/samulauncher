@@ -1,19 +1,20 @@
-// SamuLauncher - Discord Rich Presence
+// Zick Launcher - Discord Rich Presence
 // Conecta no Discord Desktop (IPC local) e publica o status do launcher.
 // Nao precisa de bot, token ou servidor: so o Application ID publico.
 const { Client } = require('@xhayper/discord-rpc');
 
-// Application ID do SamuLauncher no Discord Developer Portal.
-// Pode ser sobrescrito por SAMULAUNCHER_DISCORD_CLIENT_ID em desenvolvimento.
+// Application ID do Zick Launcher no Discord Developer Portal.
+// Pode ser sobrescrito por ZICKLAUNCHER_DISCORD_CLIENT_ID em desenvolvimento.
 const DEFAULT_CLIENT_ID = '1581088000228728986';
-const CLIENT_ID = String(process.env.SAMULAUNCHER_DISCORD_CLIENT_ID || DEFAULT_CLIENT_ID).trim();
-const SITE_URL = 'https://zicklabs.github.io/samulauncher-site/';
+const CLIENT_ID = String(process.env.ZICKLAUNCHER_DISCORD_CLIENT_ID || DEFAULT_CLIENT_ID).trim();
+const SITE_URL = 'https://zicklabs.github.io/zick-launcher-site/';
 const GAME_ICON_KEY = 'logo';
 
 const TAB_LABELS = {
   home: 'No menu inicial',
-  versions: 'Escolhendo uma instância',
   instances: 'Escolhendo uma instância',
+  instance: 'Preparando uma instância',
+  content: 'Explorando mods',
   mods: 'Explorando mods',
   skins: 'Personalizando skins',
   accounts: 'Gerenciando contas',
@@ -100,17 +101,17 @@ class DiscordPresence {
         state: parts.join(' · ') || 'No jogo',
         startTimestamp: this.game.startedAt || this.startedAt,
         largeImageKey: GAME_ICON_KEY,
-        largeImageText: 'SamuLauncher',
-        buttons: [{ label: 'Site do SamuLauncher', url: SITE_URL }]
+        largeImageText: 'Zick Launcher',
+        buttons: [{ label: 'Site do Zick Launcher', url: SITE_URL }]
       };
     }
     return {
       details: TAB_LABELS[this.tab] || TAB_LABELS.home,
-      state: 'SamuLauncher — launcher de Minecraft',
+      state: 'Zick Launcher — launcher de Minecraft',
       startTimestamp: this.startedAt,
       largeImageKey: GAME_ICON_KEY,
-      largeImageText: 'SamuLauncher',
-      buttons: [{ label: 'Baixar o SamuLauncher', url: SITE_URL }]
+      largeImageText: 'Zick Launcher',
+      buttons: [{ label: 'Conhecer o Zick Launcher', url: SITE_URL }]
     };
   }
 

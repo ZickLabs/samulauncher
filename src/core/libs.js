@@ -1,4 +1,4 @@
-// SamuLauncher - resolve as libraries de uma versão (já mesclada) em arquivos concretos.
+// Zick Launcher - resolve as libraries de uma versão (já mesclada) em arquivos concretos.
 // Suporta os dois formatos da Mojang:
 //  - novo (1.17+/Fabric/Forge): artefato único, natives são libs separadas com classifier "natives-*"
 //  - antigo (<=1.16): "natives" + downloads.classifiers (jar de natives extraído em natives_directory)

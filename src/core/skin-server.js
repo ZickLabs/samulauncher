@@ -1,4 +1,4 @@
-// SamuLauncher - skins offline: servidor Yggdrasil local + authlib-injector
+// Zick Launcher - skins offline: servidor Yggdrasil local + authlib-injector
 // O jogo (vanilla ou modded) recebe -javaagent apontando para este servidor,
 // que entrega a skin PNG da conta ativa como textura assinada.
 const http = require('http');
@@ -248,8 +248,8 @@ class SkinServer {
     if (p === '/api/yggdrasil' || p === '/api/yggdrasil/') {
       return this.sendJson(res, 200, {
         meta: {
-          serverName: 'SamuLauncher',
-          implementationName: 'SamuLauncher',
+          serverName: 'Zick Launcher',
+          implementationName: 'Zick Launcher',
           implementationVersion: '1.0.0'
         },
         skinDomains: ['127.0.0.1', 'localhost', 'textures.minecraft.net'],

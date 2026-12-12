@@ -1,4 +1,4 @@
-// SamuLauncher - instâncias criadas pelo jogador.
+// Zick Launcher - instâncias criadas pelo jogador.
 // Uma instância liga um nome/ícone a uma versão instalada (vanilla ou loader) e
 // a uma pasta de jogo própria, para separar saves, mods, configs e resource packs.
 // A pasta usa um nome legível (ex.: "1.20.1-forge"), não o UUID interno.
@@ -24,6 +24,29 @@ function cleanName(name) {
 function cleanIcon(icon) {
   const value = String(icon == null ? '' : icon).trim();
   return ICONS.includes(value) ? value : DEFAULT_ICON;
+}
+
+/** Configurações opcionais que sobrescrevem as globais ao iniciar esta instância. */
+function cleanSettings(input) {
+  if (!input || typeof input !== 'object') return {};
+  const out = {};
+  if (input.memoryMb !== undefined && input.memoryMb !== null && input.memoryMb !== '') {
+    const mem = Math.round(Number(input.memoryMb));
+    if (Number.isFinite(mem) && mem > 0) out.memoryMb = Math.max(512, Math.min(32768, mem));
+  }
+  if (input.width !== undefined && input.width !== null && input.width !== '') {
+    const w = Math.round(Number(input.width));
+    if (Number.isFinite(w) && w > 0) out.width = Math.max(320, Math.min(7680, w));
+  }
+  if (input.height !== undefined && input.height !== null && input.height !== '') {
+    const h = Math.round(Number(input.height));
+    if (Number.isFinite(h) && h > 0) out.height = Math.max(240, Math.min(4320, h));
+  }
+  if (input.extraJvmArgs !== undefined) out.extraJvmArgs = String(input.extraJvmArgs || '').trim().slice(0, 4000);
+  if (input.javaPath !== undefined) out.javaPath = String(input.javaPath || '').trim().slice(0, 500);
+  if (input.fullscreen !== undefined) out.fullscreen = !!input.fullscreen;
+  if (input.server !== undefined) out.server = String(input.server || '').trim().slice(0, 200);
+  return out;
 }
 
 /** Um nome de pasta deve ser um único segmento, sem caracteres proibidos no Windows. */
@@ -243,7 +266,9 @@ class InstanceStore {
       icon: cleanIcon(icon),
       folder,
       createdAt: Date.now(),
-      lastPlayedAt: null
+      lastPlayedAt: null,
+      playtimeMs: 0,
+      settings: {}
     };
     list.push(instance);
     await this._write(list);
@@ -268,6 +293,77 @@ class InstanceStore {
     if (!item) return;
     item.lastPlayedAt = Date.now();
     await this._write(list);
+  }
+
+  async addPlaytime(id, ms) {
+    const value = Math.max(0, Math.round(Number(ms) || 0));
+    if (!value) return null;
+    const list = await this._read();
+    const item = list.find(x => x.id === String(id || ''));
+    if (!item) return null;
+    item.playtimeMs = Math.max(0, Number(item.playtimeMs) || 0) + value;
+    await this._write(list);
+    return item.playtimeMs;
+  }
+
+  async update(id, patch = {}) {
+    const wanted = String(id || '');
+    const list = await this._read();
+    const item = list.find(x => x.id === wanted);
+    if (!item) throw new Error('Instância não encontrada.');
+    if (patch.name !== undefined) {
+      const clean = cleanName(patch.name);
+      if (!clean) throw new Error('Dê um nome para a instância.');
+      if (list.some(x => x.id !== wanted && String(x.name || '').toLowerCase() === clean.toLowerCase())) {
+        throw new Error('Já existe uma instância com esse nome.');
+      }
+      item.name = clean;
+    }
+    if (patch.icon !== undefined) item.icon = cleanIcon(patch.icon);
+    if (patch.settings !== undefined) {
+      const current = { ...(patch.settings || {}) };
+      const next = { ...(item.settings || {}) };
+      // null/'' remove a sobrescrita e devolve o valor global; demais campos são validados.
+      for (const key of ['memoryMb', 'width', 'height', 'extraJvmArgs', 'javaPath', 'fullscreen', 'server']) {
+        if (current[key] === null || current[key] === '') delete next[key];
+        delete current[key];
+      }
+      item.settings = { ...next, ...cleanSettings(current) };
+    }
+    await this._write(list);
+    return item;
+  }
+
+  async duplicate(id) {
+    const wanted = String(id || '');
+    const list = await this._read();
+    const source = list.find(x => x.id === wanted);
+    if (!source) throw new Error('Instância não encontrada.');
+    let name = `Cópia de ${source.name}`.slice(0, NAME_MAX);
+    let n = 1;
+    while (list.some(x => String(x.name || '').toLowerCase() === name.toLowerCase())) {
+      n += 1;
+      name = `Cópia ${n} de ${source.name}`.slice(0, NAME_MAX);
+    }
+    const newId = crypto.randomUUID();
+    const folder = await this._uniqueFolder(folderLabel(source));
+    const sourceDir = this.gameDir(source.id);
+    const targetDir = path.join(this.instancesDir, folder);
+    await fsp.cp(sourceDir, targetDir, { recursive: true, force: true, errorOnExist: false });
+    const copy = {
+      ...source,
+      id: newId,
+      name,
+      folder,
+      createdAt: Date.now(),
+      lastPlayedAt: null,
+      playtimeMs: 0,
+      settings: { ...(source.settings || {}) }
+    };
+    list.push(copy);
+    await this._write(list);
+    this.folders.set(newId, folder);
+    return copy;
   }
 }
 

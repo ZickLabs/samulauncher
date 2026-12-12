@@ -1,9 +1,14 @@
 {
-  "name": "samulauncher",
-  "version": "1.3.3",
-  "description": "SamuLauncher - launcher de Minecraft com Fabric, Quilt, Forge e NeoForge",
-  "author": "Samu",
+  "name": "zick-launcher",
+  "version": "2.0.0-beta.1",
+  "description": "Zick Launcher - launcher de Minecraft com instâncias, mods, skins e Fabric, Forge, NeoForge e Quilt",
+  "author": "Zick Labs",
   "license": "MIT",
+  "homepage": "https://zicklabs.github.io/zick-launcher-site/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZickLabs/zick-launcher.git"
+  },
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -19,18 +24,11 @@
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "electron",
-      "electron-builder",
-      "esbuild"
-    ]
-  },
   "build": {
-    "appId": "com.samu.samulauncher",
-    "productName": "SamuLauncher",
+    "appId": "com.zicklabs.zicklauncher",
+    "productName": "Zick Launcher",
     "electronDist": "node_modules/electron/dist",
-    "artifactName": "SamuLauncher-Setup-${version}.${ext}",
+    "artifactName": "ZickLauncher-Setup-${version}.${ext}",
     "directories": {
       "output": "dist"
     },
@@ -48,7 +46,7 @@
     "win": {
       "target": [
         {
-          "target": "nsis-web",
+          "target": "nsis",
           "arch": [
             "x64"
           ]
@@ -60,13 +58,18 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "SamuLauncher"
+      "createStartMenuShortcut": true,
+      "shortcutName": "Zick Launcher",
+      "uninstallDisplayName": "Zick Launcher",
+      "deleteAppDataOnUninstall": false,
+      "perMachine": false
     },
     "publish": [
       {
         "provider": "github",
         "owner": "ZickLabs",
-        "repo": "samulauncher"
+        "repo": "zick-launcher",
+        "releaseType": "prerelease"
       }
     ],
     "npmRebuild": false
