@@ -125,17 +125,33 @@ class SkinServer {
     }
 
     let textureHash = null;
+    let textureSha256 = null;
     if (skinPath) {
       const buf = await fsp.readFile(skinPath);
       textureHash = sha1(buf).slice(0, 16);
+      textureSha256 = crypto.createHash('sha256').update(buf).digest('hex');
     }
+
+    const variant = account.skin && account.skin.variant === 'slim' ? 'slim' : 'classic';
+    const mp = account.skin && account.skin.multiplayer;
+    // Usa a textura pública do MineSkin quando ela pertence ao mesmo arquivo e
+    // modelo. Assim a propriedade enviada ao jogo é assinada pela Mojang e
+    // aponta para textures.minecraft.net, em vez de 127.0.0.1.
+    const usePublicTexture = !!(
+      mp && mp.value && mp.signature
+      && (!skinPath || (textureSha256 && mp.hash === textureSha256))
+      && (mp.variant === 'slim' ? 'slim' : 'classic') === variant
+    );
 
     this.profile = {
       username: String(account.username),
       uuid: String(account.uuid || '').replace(/-/g, '').toLowerCase(),
       skinPath,
       textureHash,
-      variant: account.skin && account.skin.variant === 'slim' ? 'slim' : 'classic'
+      textureValue: usePublicTexture ? String(mp.value) : null,
+      textureSignature: usePublicTexture ? String(mp.signature) : null,
+      textureUrl: usePublicTexture && mp.url ? String(mp.url) : null,
+      variant
     };
 
     const jarPath = opts.jarPath || await ensureAuthlibJar(this.root, this.log);
@@ -161,7 +177,12 @@ class SkinServer {
     const p = this.profile;
     if (!p) return null;
     const out = { id: p.uuid, name: p.username, properties: [] };
-    if (p.skinPath) {
+    if (p.textureValue && p.textureSignature) {
+      // Textura pública do MineSkin: já vem assinada e pode ser baixada por
+      // qualquer cliente, então funciona também quando o servidor repassa a
+      // propriedade (SkinsRestorer/authlib-injector).
+      out.properties.push({ name: 'textures', value: p.textureValue, signature: p.textureSignature });
+    } else if (p.skinPath) {
       const url = `http://127.0.0.1:${this.port}/textures/${p.uuid}/${p.textureHash}.png`;
       const texture = {
         timestamp: Date.now(),
@@ -189,7 +210,7 @@ class SkinServer {
           implementationName: 'SamuLauncher',
           implementationVersion: '1.0.0'
         },
-        skinDomains: ['127.0.0.1', 'localhost'],
+        skinDomains: ['127.0.0.1', 'localhost', 'textures.minecraft.net'],
         signaturePublickey: this.keys.publicKey
       });
     }

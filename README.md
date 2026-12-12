@@ -13,7 +13,7 @@
   <a href="https://github.com/ZickLabs/samulauncher/releases/latest">
     <img src="https://img.shields.io/badge/baixar-Windows%2010%2F11-4ade80?style=for-the-badge&logo=windows&logoColor=04150b" alt="Baixar para Windows" />
   </a>
-  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.2-38bdf8?style=for-the-badge" alt="Versão 1.3.2" />
+  <img src="https://img.shields.io/badge/vers%C3%A3o-1.3.3-38bdf8?style=for-the-badge" alt="Versão 1.3.3" />
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-93a8a0?style=for-the-badge" alt="Licença MIT" />
 </p>
 
@@ -22,7 +22,7 @@
 ## Baixar e jogar
 
 1. Baixe o instalador na página de **[Releases](https://github.com/ZickLabs/samulauncher/releases/latest)**.
-2. Execute `SamuLauncher-Setup-1.3.2.exe` e conclua a instalação. O Setup tem cerca de 1 MB e baixa o pacote do app (~80 MB) do GitHub durante a instalação.
+2. Execute `SamuLauncher-Setup-1.3.3.exe` e conclua a instalação. O Setup tem cerca de 1 MB e baixa o pacote do app (~80 MB) do GitHub durante a instalação.
 3. Abra o SamuLauncher, crie sua conta offline e escolha a versão do Minecraft.
 4. Clique em **JOGAR**.
 
@@ -37,6 +37,7 @@ O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. V
 - **Mods, modpacks, resource packs e shaders** — busca no **Modrinth** e no **CurseForge** sem sair do launcher.
 - **Dependências automáticas** — ao instalar um mod, as dependências obrigatórias são baixadas junto, na versão compatível com a sua instância.
 - **Skins com preview 3D** — envie seu PNG e veja o resultado antes de entrar no jogo.
+- **Skin no multiplayer** — em servidores offline com o plugin **SkinsRestorer**, o launcher publica sua skin e gera o comando `/skin url` pronto para colar no chat.
 - **Discord Rich Presence** — mostre no seu perfil que está usando o SamuLauncher, com a atividade atual e, durante o jogo, a versão e a instância.
 - **Contas offline** — perfis locais com nick e UUID próprios.
 - **Visual animado** — tela inicial com atalhos rápidos, fundo atmosférico, temas de cor e modo de desempenho para PCs mais fracos.
@@ -62,6 +63,18 @@ O launcher baixa sozinho o Minecraft, as bibliotecas e o **Java** necessário. V
 3. Clique em **Instalar** e escolha a versão compatível.
 4. Se o mod precisar de outros mods, o launcher baixa as dependências automaticamente e mostra o progresso de cada arquivo.
 
+## Skins no multiplayer
+
+Em servidores offline, o servidor não conhece a textura da sua conta e os outros jogadores veem Steve ou Alex. Para a skin aparecer para todo mundo, o servidor precisa do plugin **[SkinsRestorer](https://skinsrestorer.net/)**.
+
+1. Aplique a skin na aba **Skins**.
+2. No painel **Multiplayer**, clique em **Preparar skin**. O launcher publica o PNG no MineSkin e gera um comando.
+3. Entre no servidor e cole o comando no chat, por exemplo:
+   `/skin url "https://textures.minecraft.net/texture/..." classic`
+4. Use `slim` no final se a skin for do modelo Alex.
+
+O comando exige o plugin no servidor e a permissão `skinsrestorer.command.set.url`. A textura publicada fica acessível publicamente em `textures.minecraft.net`; o SamuLauncher guarda a URL e a assinatura na conta ativa para reutilizar no servidor local de skins.
+
 ## Atualizações
 
 O SamuLauncher consulta este repositório a cada inicialização. Quando existe uma versão mais nova:
@@ -72,7 +85,7 @@ O SamuLauncher consulta este repositório a cada inicialização. Quando existe 
 
 Suas instâncias, contas, skins e configurações ficam em `%APPDATA%\.samulauncher` e são preservadas.
 
-> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.3.2 manualmente uma única vez. A partir da 1.2.0, as próximas versões são baixadas e aplicadas automaticamente.
+> Quem usa a versão 1.1.1 ou anterior precisa instalar a 1.3.3 manualmente uma única vez. A partir da 1.2.0, as próximas versões são baixadas e aplicadas automaticamente.
 
 ## Discord
 

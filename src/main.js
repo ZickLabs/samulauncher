@@ -1,9 +1,11 @@
 // SamuLauncher - processo principal
 // Fechou a janela, acabou o app. Sem tray, sem segundo plano, sem "Mostrar ícones ocultos".
-const { app, BrowserWindow, ipcMain, dialog, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, screen, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const fsp = require('fs/promises');
 const os = require('os');
+const crypto = require('crypto');
 
 // ---- log de diagnóstico gravado em disco (útil p/ descobrir falhas silenciosas) ----
 const LOG = path.join(os.tmpdir(), 'samulauncher-boot.log');
@@ -337,6 +339,57 @@ app.whenReady().then(() => {
     await S.accounts.setActiveSkin(name, variant);
     return { offline: true, skin: name };
   });
+  wire('skins:prepareMultiplayer', async ({ force } = {}) => {
+    const account = await S.accounts.getActive();
+    if (!account) throw new Error('Adicione uma conta offline antes de preparar a skin.');
+    const skinName = account.skin && account.skin.name;
+    if (!skinName) throw new Error('Aplique uma skin à conta ativa primeiro.');
+    const local = await S.skins.listLocal();
+    const skin = local.find(s => s.name === skinName);
+    if (!skin) throw new Error('A skin ativa não foi encontrada no disco. Aplique outra skin.');
+    const variant = account.skin.variant === 'slim' ? 'slim' : 'classic';
+    const info = await S.skins.ensureMultiplayerSkin(skin.path, variant, { force: !!force });
+    await S.accounts.setSkinMultiplayer(info);
+    sendLog(`[skins] textura pública preparada para ${account.username}: ${info.url}`);
+    return { ...info, username: account.username, skin: skinName };
+  });
+  wire('skins:multiplayerStatus', async () => {
+    const account = await S.accounts.getActive();
+    if (!account) return { ready: false, reason: 'no-account' };
+    if (!account.skin || !account.skin.name) return { ready: false, reason: 'no-skin' };
+    const skinName = account.skin.name;
+    const variant = account.skin.variant === 'slim' ? 'slim' : 'classic';
+    const mp = account.skin.multiplayer;
+    if (!mp) return { ready: false, reason: 'not-prepared', skin: skinName, variant };
+    // Confere se a textura guardada ainda corresponde ao arquivo atual. Sem isso,
+    // trocar o PNG mantendo o mesmo nome exibiria um comando desatualizado.
+    const local = await S.skins.listLocal();
+    const skin = local.find(s => s.name === skinName);
+    if (!skin) return { ready: false, reason: 'missing-file', skin: skinName, variant };
+    let hash = '';
+    try {
+      hash = crypto.createHash('sha256').update(await fsp.readFile(skin.path)).digest('hex');
+    } catch {
+      return { ready: false, reason: 'missing-file', skin: skinName, variant };
+    }
+    const publicVariant = mp.variant === 'slim' ? 'slim' : 'classic';
+    if (mp.hash !== hash || publicVariant !== variant) {
+      return { ready: false, reason: 'stale', skin: skinName, variant };
+    }
+    return {
+      ready: true,
+      skin: skinName,
+      variant: publicVariant,
+      url: mp.url,
+      uuid: mp.uuid || '',
+      at: mp.at || 0,
+      command: `/skin url "${mp.url}" ${publicVariant}`
+    };
+  });
+  wire('skins:openSkinsRestorer', async () => {
+    await shell.openExternal('https://skinsrestorer.net/docs/installation');
+    return true;
+  });
   wire('skins:fetchOf', ({ uuid }) => S.skins.fetchSkinOf(uuid));
   wire('skins:readDataUrl', async ({ filePath }) => {
     const raw = String(filePath || '');
@@ -529,6 +582,7 @@ app.whenReady().then(() => {
     return mods;
   });
   wire('app:info', () => ({ version: app.getVersion(), root: ROOT(), platform: process.platform, packaged: app.isPackaged }));
+  wire('app:copyText', ({ text } = {}) => { clipboard.writeText(String(text || '')); return true; });
   wire('system:info', () => {
     const cpus = os.cpus() || [];
     return {

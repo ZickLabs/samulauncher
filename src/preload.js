@@ -51,6 +51,9 @@ contextBridge.exposeInMainWorld('samu', {
   saveSkin: (name, pngBase64) => call('skins:save', { name, pngBase64 }),
   removeSkin: (name) => call('skins:remove', { name }),
   applySkin: (name, variant) => call('skins:apply', { name, variant }),
+  prepareSkinMultiplayer: (opts) => call('skins:prepareMultiplayer', opts || {}),
+  skinMultiplayerStatus: () => call('skins:multiplayerStatus'),
+  openSkinsRestorer: () => call('skins:openSkinsRestorer'),
   fetchSkinOf: (uuid) => call('skins:fetchOf', { uuid }),
   readSkinDataUrl: (filePath) => call('skins:readDataUrl', { filePath }),
   readFileAsDataUrl: (filePath) => call('skins:readDataUrl', { filePath }).then(dataUrl => ({ ok: !!dataUrl, dataUrl: dataUrl || '' })).catch(err => ({ ok: false, error: err.message })),
@@ -69,6 +72,7 @@ contextBridge.exposeInMainWorld('samu', {
   openRoot: () => call('paths:openRoot'),
   openGameDir: (versionId) => call('paths:openGameDir', { versionId }),
   appInfo: () => call('app:info'),
+  copyText: (text) => call('app:copyText', { text }),
   systemInfo: () => call('system:info'),
   displayInfo: () => call('display:info'),
 

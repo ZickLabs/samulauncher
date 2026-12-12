@@ -31,7 +31,8 @@ function normalizeData(d) {
       id,
       username,
       uuid: typeof a.uuid === 'string' && a.uuid ? a.uuid : offlineUuid(username),
-      type: typeof a.type === 'string' && a.type ? a.type : 'offline'
+      type: typeof a.type === 'string' && a.type ? a.type : 'offline',
+      skin: normAccountSkin(a.skin) || undefined
     });
   }
   let activeId = typeof d.activeId === 'string' ? d.activeId : null;
@@ -41,6 +42,35 @@ function normalizeData(d) {
 
 function normSkinName(s) {
   return String(s || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+}
+
+/** Textura pública preparada no MineSkin (URL + propriedade assinada). */
+function normMultiplayer(m) {
+  if (!m || typeof m !== 'object') return null;
+  const url = typeof m.url === 'string' ? m.url.trim() : '';
+  const value = typeof m.value === 'string' ? m.value.trim() : '';
+  const signature = typeof m.signature === 'string' ? m.signature.trim() : '';
+  if (!/^https?:\/\//i.test(url) || !value || !signature) return null;
+  return {
+    url,
+    value,
+    signature,
+    hash: typeof m.hash === 'string' ? m.hash : '',
+    variant: m.variant === 'slim' ? 'slim' : 'classic',
+    uuid: typeof m.uuid === 'string' ? m.uuid : '',
+    at: Number(m.at) || Date.now()
+  };
+}
+
+function normAccountSkin(skin) {
+  if (!skin || typeof skin !== 'object' || !skin.name) return null;
+  const out = {
+    name: String(skin.name).replace(/[^\w\-]/g, '_'),
+    variant: skin.variant === 'slim' ? 'slim' : 'classic'
+  };
+  const mp = normMultiplayer(skin.multiplayer);
+  if (mp) out.multiplayer = mp;
+  return out;
 }
 
 class AccountStore {
@@ -71,7 +101,13 @@ class AccountStore {
         type: a.type,
         skin: a.skin && a.skin.name ? {
           name: a.skin.name,
-          variant: a.skin.variant === 'slim' ? 'slim' : 'classic'
+          variant: a.skin.variant === 'slim' ? 'slim' : 'classic',
+          multiplayer: a.skin.multiplayer ? {
+            url: a.skin.multiplayer.url,
+            variant: a.skin.multiplayer.variant === 'slim' ? 'slim' : 'classic',
+            uuid: a.skin.multiplayer.uuid || '',
+            at: a.skin.multiplayer.at || 0
+          } : null
         } : null
       })),
       activeId: d.activeId
@@ -123,9 +159,29 @@ class AccountStore {
     const d = await this.load();
     const acc = d.accounts.find(a => a.id === d.activeId) || d.accounts[0];
     if (!acc) throw new Error('Nenhuma conta ativa');
-    acc.skin = { name: String(skinName || '').replace(/[^\w\-]/g, '_'), variant: variant === 'slim' ? 'slim' : 'classic' };
+    const name = String(skinName || '').replace(/[^\w\-]/g, '_');
+    const model = variant === 'slim' ? 'slim' : 'classic';
+    // Reaplicar a mesma skin preserva a textura pública já preparada; trocar de
+    // skin/modelo invalida o cache para não usar uma textura antiga.
+    const same = !!acc.skin && normSkinName(acc.skin.name) === normSkinName(name)
+      && (acc.skin.variant === 'slim' ? 'slim' : 'classic') === model;
+    const multiplayer = same ? normMultiplayer(acc.skin.multiplayer) : null;
+    acc.skin = { name, variant: model };
+    if (multiplayer) acc.skin.multiplayer = multiplayer;
     await this.save(d);
     return true;
+  }
+
+  /** Guarda a textura pública (MineSkin) associada à skin ativa. */
+  async setSkinMultiplayer(multiplayer) {
+    const mp = normMultiplayer(multiplayer);
+    if (!mp) throw new Error('Textura pública inválida.');
+    const d = await this.load();
+    const acc = d.accounts.find(a => a.id === d.activeId) || d.accounts[0];
+    if (!acc || !acc.skin || !acc.skin.name) throw new Error('Nenhuma skin ativa');
+    acc.skin.multiplayer = mp;
+    await this.save(d);
+    return mp;
   }
 
   /** Remove a referência a uma skin que foi apagada do disco. */
@@ -153,7 +209,8 @@ class AccountStore {
       type: acc.type,
       skin: acc.skin && acc.skin.name ? {
         name: acc.skin.name,
-        variant: acc.skin.variant === 'slim' ? 'slim' : 'classic'
+        variant: acc.skin.variant === 'slim' ? 'slim' : 'classic',
+        multiplayer: normMultiplayer(acc.skin.multiplayer)
       } : null
     };
   }

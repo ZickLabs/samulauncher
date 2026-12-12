@@ -220,6 +220,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
         syncSkinAccount(false);
         refreshSkins();
         refreshCurrentSkin().catch(console.error);
+        loadSkinMultiplayerStatus().catch(console.error);
       }
     }
     if (btn.dataset.tab === 'settings') {
@@ -1181,6 +1182,7 @@ let _skinAccountId = null;
 // Skin escolhida quando ainda nao existe conta ativa. Depois de criar a conta,
 // aplicamos automaticamente em vez de deixar o usuario repetir o fluxo.
 let _pendingSkinApply = null;
+let _skinMp = { ready: false, loading: false, command: '', skin: '', variant: 'classic', error: '' };
 
 function _skin3dApi() {
   return window.SamuSkin3D || window.Skin3D || null;
@@ -1228,6 +1230,7 @@ async function resumePendingSkinApply() {
     state.accounts = await samu.listAccounts().catch(() => state.accounts);
     toast(`Skin ${pending.label} aplicada à conta ativa. Ela aparece no jogo ao iniciar.`);
     _setSkinStatus(`Skin ${pending.label} aplicada. Inicie o jogo para vê-la.`);
+    scheduleSkinMultiplayerStatusRefresh();
     const tab = document.querySelector('[data-tab="skins"]');
     if (tab) tab.click();
     return true;
@@ -1288,6 +1291,126 @@ function _setSkinStatus(msg) {
   const el = $('#skin-preview-status');
   if (el) el.textContent = msg;
 }
+
+function _setSkinMpUi(info) {
+  const status = $('#skin-mp-status');
+  const box = $('#skin-mp-command-box');
+  const code = $('#skin-mp-command');
+  const prepare = $('#btn-prepare-skin-mp');
+  const copy = $('#btn-copy-skin-command');
+  const badge = $('#skin-mp-badge');
+  const ready = !!(info && info.ready && info.command);
+
+  if (status) {
+    status.classList.remove('ok', 'error');
+    if (info && info.loading) {
+      status.textContent = 'Publicando a textura no MineSkin... Isso pode levar alguns segundos.';
+    } else if (info && info.error) {
+      status.classList.add('error');
+      status.textContent = info.error;
+    } else if (ready) {
+      status.classList.add('ok');
+      status.textContent = `Skin "${info.skin || 'da conta'}" pronta para o multiplayer. Cole o comando no chat do servidor.`;
+    } else if (info && info.reason === 'no-account') {
+      status.textContent = 'Adicione uma conta offline para preparar a skin.';
+    } else if (info && info.reason === 'no-skin') {
+      status.textContent = 'Aplique uma skin à conta ativa para preparar o multiplayer.';
+    } else if (info && info.reason === 'stale') {
+      status.textContent = 'A skin da conta mudou. Clique em "Preparar skin" para publicar a nova textura.';
+    } else if (info && info.reason === 'missing-file') {
+      status.textContent = 'O arquivo da skin ativa não foi encontrado. Aplique outra skin.';
+    } else {
+      status.textContent = 'A skin ainda não foi preparada para o multiplayer.';
+    }
+  }
+  if (box) box.classList.toggle('hidden', !ready);
+  if (code) code.textContent = ready ? info.command : '';
+  if (prepare) {
+    const blocked = !!(info && ['no-account', 'no-skin', 'missing-file'].includes(info.reason));
+    prepare.disabled = !!(info && info.loading) || blocked;
+    prepare.textContent = info && info.loading ? 'Preparando...' : (ready ? 'Reenviar skin' : 'Preparar skin');
+  }
+  if (copy) copy.disabled = !ready || !!(info && info.loading);
+  if (badge) {
+    badge.textContent = ready ? 'Pronta para o servidor' : 'Requer plugin no servidor';
+    badge.classList.toggle('green', ready);
+  }
+}
+
+async function loadSkinMultiplayerStatus() {
+  try {
+    const info = await samu.skinMultiplayerStatus();
+    _skinMp = { ready: false, loading: false, command: '', skin: '', variant: 'classic', error: '', ...(info || {}) };
+    _setSkinMpUi(_skinMp);
+    return _skinMp;
+  } catch (err) {
+    _skinMp = { ready: false, loading: false, command: '', skin: '', variant: 'classic', error: String((err && err.message) || err) };
+    _setSkinMpUi(_skinMp);
+    return _skinMp;
+  }
+}
+
+async function copySkinMultiplayerCommand() {
+  const command = String(_skinMp && _skinMp.command || '').trim();
+  if (!command) return false;
+  try {
+    if (typeof samu.copyText === 'function') await samu.copyText(command);
+    else await navigator.clipboard.writeText(command);
+    toast('Comando copiado. Cole no chat do servidor para os outros verem sua skin.');
+    return true;
+  } catch (err) {
+    try {
+      await navigator.clipboard.writeText(command);
+      toast('Comando copiado. Cole no chat do servidor.');
+      return true;
+    } catch {
+      toast('Não foi possível copiar o comando. Selecione e copie manualmente.', true);
+      return false;
+    }
+  }
+}
+
+async function prepareSkinMultiplayer(opts = {}) {
+  if (_skinMp.loading) return _skinMp;
+  _skinMp = { ..._skinMp, loading: true, error: '' };
+  _setSkinMpUi(_skinMp);
+  try {
+    const info = await samu.prepareSkinMultiplayer({ force: !!opts.force });
+    _skinMp = {
+      ready: true,
+      loading: false,
+      error: '',
+      skin: info.skin || _skinMp.skin,
+      variant: info.variant === 'slim' ? 'slim' : 'classic',
+      command: info.command || `/skin url "${info.url}" ${info.variant === 'slim' ? 'slim' : 'classic'}`,
+      url: info.url,
+      at: info.at || Date.now(),
+      cached: !!info.cached
+    };
+    _setSkinMpUi(_skinMp);
+    if (opts.copy) await copySkinMultiplayerCommand();
+    else if (!opts.silent) toast('Skin pronta para servidores com SkinsRestorer.');
+    return _skinMp;
+  } catch (err) {
+    _skinMp = {
+      ..._skinMp,
+      ready: false,
+      loading: false,
+      error: String((err && err.message) || err)
+    };
+    _setSkinMpUi(_skinMp);
+    if (!opts.silent) toast('Não foi possível preparar a skin: ' + _skinMp.error, true);
+    return _skinMp;
+  }
+}
+
+function scheduleSkinMultiplayerStatusRefresh() {
+  setTimeout(() => {
+    if (typeof samu.skinMultiplayerStatus !== 'function') return;
+    loadSkinMultiplayerStatus().catch((err) => console.warn('[skins] status multiplayer falhou:', err));
+  }, 250);
+}
+
 function _setSkinCaption(msg) {
   const el = $('#skin-preview-caption');
   if (el) el.textContent = msg;
@@ -1597,6 +1720,7 @@ function renderOfficialSkins(box, activeSkin) {
         }
         state.accounts = await samu.listAccounts().catch(() => state.accounts);
         toast(`Skin oficial ${o.name} aplicada. Ela aparece no jogo ao iniciar.`);
+        scheduleSkinMultiplayerStatusRefresh();
         await showSkinPreview(o.dataUrl, {
           nick: o.name,
           source: 'official',
@@ -1693,6 +1817,7 @@ async function refreshSkins() {
           }
           state.accounts = await samu.listAccounts().catch(() => state.accounts);
           toast(`Skin ${u} aplicada. Ela aparece no jogo ao iniciar.`);
+          scheduleSkinMultiplayerStatusRefresh();
           await showSkinPreview(dataUrl, {
             nick: u,
             source: 'local',
@@ -1725,6 +1850,7 @@ async function refreshSkins() {
           state.accounts = await samu.listAccounts().catch(() => state.accounts);
           await refreshSkins();
           await refreshCurrentSkin();
+          await loadSkinMultiplayerStatus().catch(() => {});
         } catch (err) {
           console.error('[skins] remover falhou:', err);
           toast((err && err.message) ? err.message : 'Falha ao remover a skin.', true);
@@ -1936,6 +2062,7 @@ async function saveCurrentSkin() {
         await samu.applySkin(savedName, variant);
         state.accounts = await samu.listAccounts().catch(() => state.accounts);
         toast(`Skin ${savedName} aplicada à conta ${active.username}.`);
+        scheduleSkinMultiplayerStatusRefresh();
       } catch (applyErr) {
         console.warn('[skins] skin salva, mas applySkin falhou:', applyErr);
         toast('Skin salva, mas nao foi aplicada: ' + ((applyErr && applyErr.message) ? applyErr.message : applyErr), true);
@@ -2021,6 +2148,20 @@ async function initSkins() {
     if (refreshBtn) refreshBtn.addEventListener('click', () => {
       refreshSkins().catch(console.error);
       refreshCurrentSkin().catch(console.error);
+      loadSkinMultiplayerStatus().catch(console.error);
+    });
+
+    const prepareMpBtn = $('#btn-prepare-skin-mp');
+    if (prepareMpBtn) prepareMpBtn.addEventListener('click', () => {
+      prepareSkinMultiplayer({ copy: true, force: !!_skinMp.ready }).catch(console.error);
+    });
+    const copyMpBtn = $('#btn-copy-skin-command');
+    if (copyMpBtn) copyMpBtn.addEventListener('click', () => {
+      copySkinMultiplayerCommand().catch(console.error);
+    });
+    const skrBtn = $('#btn-open-skinsrestorer');
+    if (skrBtn) skrBtn.addEventListener('click', () => {
+      if (typeof samu.openSkinsRestorer === 'function') samu.openSkinsRestorer().catch(() => {});
     });
 
     const nickInput = $('#skin-username');
@@ -2081,6 +2222,7 @@ async function initSkins() {
     const initialNick = getActiveAccountName() || 'Steve';
     await refreshSkins();
     await refreshCurrentSkin(initialNick);
+    await loadSkinMultiplayerStatus();
   } catch (err) {
     console.error('[skins] initSkins falhou:', err);
     _setSkinStatus('Falha ao inicializar modulo de skins. Veja o console (Ctrl+Shift+I).');
