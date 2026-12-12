@@ -1182,7 +1182,8 @@ let _skinAccountId = null;
 // Skin escolhida quando ainda nao existe conta ativa. Depois de criar a conta,
 // aplicamos automaticamente em vez de deixar o usuario repetir o fluxo.
 let _pendingSkinApply = null;
-let _skinMp = { ready: false, loading: false, command: '', skin: '', variant: 'classic', error: '' };
+let _skinMp = { ready: false, loading: false, command: '', skin: '', variant: 'classic', error: '', accountType: '', catalog: null };
+let _catalogBusy = false;
 
 function _skin3dApi() {
   return window.SamuSkin3D || window.Skin3D || null;
@@ -1292,13 +1293,97 @@ function _setSkinStatus(msg) {
   if (el) el.textContent = msg;
 }
 
+function _setCatalogUi(info) {
+  const status = $('#skin-catalog-status');
+  const badge = $('#skin-mp-badge');
+  const publish = $('#btn-publish-skin');
+  const refresh = $('#btn-refresh-catalog');
+  const copy = $('#btn-copy-skin-data');
+  const catalog = (info && info.catalog) || {};
+  const reason = info && info.reason;
+  const count = Number(catalog.count) || 0;
+  const preparing = !!(info && info.loading);
+  const busy = _catalogBusy || preparing;
+  const noAccount = reason === 'no-account';
+  const noSkin = reason === 'no-skin' || reason === 'missing-file';
+  const msa = info && info.accountType === 'msa';
+
+  if (status) {
+    status.classList.remove('ok', 'error');
+    if (busy) {
+      status.textContent = preparing
+        ? 'Preparando a textura pública...'
+        : 'Publicando a skin e abrindo o GitHub...';
+    } else if (msa) {
+      status.textContent = 'Contas originais já têm a skin na Mojang. O catálogo é para contas offline.';
+    } else if (noAccount) {
+      status.textContent = 'Adicione uma conta offline para publicar sua skin.';
+    } else if (noSkin) {
+      status.textContent = 'Aplique uma skin à conta ativa para publicar.';
+    } else if (catalog.pending) {
+      status.classList.add('ok');
+      status.textContent = 'Skin pronta! Confirme a publicação na issue do GitHub para ela entrar no catálogo.';
+    } else if (catalog.published) {
+      status.classList.add('ok');
+      status.textContent = `Sua skin está publicada no catálogo (${count} skin(s)). Outros jogadores do SamuLauncher já podem vê-la.`;
+    } else if (catalog.stale) {
+      status.classList.add('error');
+      status.textContent = 'A skin da conta mudou. Clique em "Publicar minha skin" para atualizar o catálogo.';
+    } else if (catalog.error) {
+      status.classList.add('error');
+      status.textContent = catalog.error + (count ? ` (${count} skin(s) no cache)` : '');
+    } else {
+      status.textContent = 'Sua skin ainda não está no catálogo. Publique para os outros jogadores do SamuLauncher verem.';
+    }
+  }
+
+  if (badge) {
+    badge.classList.remove('green', 'blue', 'warn');
+    if (busy) {
+      badge.textContent = 'Publicando...';
+      badge.classList.add('blue');
+    } else if (catalog.published) {
+      badge.textContent = 'Publicada';
+      badge.classList.add('green');
+    } else if (catalog.pending) {
+      badge.textContent = 'Aguardando GitHub';
+      badge.classList.add('warn');
+    } else if (catalog.stale) {
+      badge.textContent = 'Desatualizada';
+      badge.classList.add('warn');
+    } else if (msa) {
+      badge.textContent = 'Conta original';
+      badge.classList.add('blue');
+    } else if (catalog.error && !count) {
+      badge.textContent = 'Catálogo offline';
+      badge.classList.add('warn');
+    } else {
+      badge.textContent = 'Automático no SamuLauncher';
+      badge.classList.add('blue');
+    }
+  }
+
+  if (publish) {
+    const canPublish = !busy && !noAccount && !noSkin && !msa;
+    publish.disabled = !canPublish;
+    publish.textContent = (catalog.published || catalog.pending || catalog.stale)
+      ? 'Atualizar publicação'
+      : 'Publicar minha skin';
+  }
+  if (refresh) refresh.disabled = busy;
+  if (copy) {
+    const canCopy = !busy && (!!(catalog.entry) || !!(info && info.ready));
+    copy.classList.toggle('hidden', !canCopy);
+    copy.disabled = !canCopy;
+  }
+}
+
 function _setSkinMpUi(info) {
   const status = $('#skin-mp-status');
   const box = $('#skin-mp-command-box');
   const code = $('#skin-mp-command');
   const prepare = $('#btn-prepare-skin-mp');
   const copy = $('#btn-copy-skin-command');
-  const badge = $('#skin-mp-badge');
   const ready = !!(info && info.ready && info.command);
 
   if (status) {
@@ -1331,20 +1416,18 @@ function _setSkinMpUi(info) {
     prepare.textContent = info && info.loading ? 'Preparando...' : (ready ? 'Reenviar skin' : 'Preparar skin');
   }
   if (copy) copy.disabled = !ready || !!(info && info.loading);
-  if (badge) {
-    badge.textContent = ready ? 'Pronta para o servidor' : 'Requer plugin no servidor';
-    badge.classList.toggle('green', ready);
-  }
+  _setCatalogUi(info);
 }
 
 async function loadSkinMultiplayerStatus() {
+  const defaults = { ready: false, loading: false, command: '', skin: '', variant: 'classic', error: '', accountType: '', catalog: null };
   try {
     const info = await samu.skinMultiplayerStatus();
-    _skinMp = { ready: false, loading: false, command: '', skin: '', variant: 'classic', error: '', ...(info || {}) };
+    _skinMp = { ...defaults, ...(info || {}) };
     _setSkinMpUi(_skinMp);
     return _skinMp;
   } catch (err) {
-    _skinMp = { ready: false, loading: false, command: '', skin: '', variant: 'classic', error: String((err && err.message) || err) };
+    _skinMp = { ...defaults, error: String((err && err.message) || err) };
     _setSkinMpUi(_skinMp);
     return _skinMp;
   }
@@ -1377,6 +1460,7 @@ async function prepareSkinMultiplayer(opts = {}) {
   try {
     const info = await samu.prepareSkinMultiplayer({ force: !!opts.force });
     _skinMp = {
+      ..._skinMp,
       ready: true,
       loading: false,
       error: '',
@@ -1401,6 +1485,77 @@ async function prepareSkinMultiplayer(opts = {}) {
     _setSkinMpUi(_skinMp);
     if (!opts.silent) toast('Não foi possível preparar a skin: ' + _skinMp.error, true);
     return _skinMp;
+  }
+}
+
+async function publishSkinCatalog() {
+  if (_catalogBusy) return _skinMp;
+  _catalogBusy = true;
+  _setCatalogUi(_skinMp);
+  try {
+    const info = await samu.publishSkinCatalog();
+    _skinMp = {
+      ..._skinMp,
+      ready: true,
+      loading: false,
+      error: '',
+      skin: info.skin || _skinMp.skin,
+      variant: info.variant === 'slim' ? 'slim' : 'classic',
+      url: info.url || _skinMp.url,
+      command: info.url ? `/skin url "${info.url}" ${info.variant === 'slim' ? 'slim' : 'classic'}` : _skinMp.command,
+      catalog: info.catalog || _skinMp.catalog
+    };
+    _catalogBusy = false;
+    _setSkinMpUi(_skinMp);
+    if (info.opened) {
+      toast('Publicação aberta no GitHub. Confirme a issue para a skin entrar no catálogo.');
+    } else {
+      toast('Skin preparada. Abra o link copiado no navegador para confirmar a publicação.', true);
+      if (info.issueUrl) {
+        try { await samu.copyText(info.issueUrl); } catch { /* a interface mostra os dados */ }
+      }
+    }
+    return _skinMp;
+  } catch (err) {
+    _catalogBusy = false;
+    _setCatalogUi(_skinMp);
+    toast('Não foi possível publicar a skin: ' + ((err && err.message) || err), true);
+    return _skinMp;
+  }
+}
+
+async function refreshSkinCatalog() {
+  if (_catalogBusy) return _skinMp;
+  _catalogBusy = true;
+  _setCatalogUi(_skinMp);
+  try {
+    const catalog = await samu.refreshSkinCatalog();
+    _skinMp = { ..._skinMp, catalog };
+    _catalogBusy = false;
+    _setSkinMpUi(_skinMp);
+    toast('Catálogo de skins atualizado.');
+    return _skinMp;
+  } catch (err) {
+    _catalogBusy = false;
+    _setCatalogUi(_skinMp);
+    toast('Não foi possível atualizar o catálogo: ' + ((err && err.message) || err), true);
+    return _skinMp;
+  }
+}
+
+async function copySkinCatalogData() {
+  try {
+    const data = await samu.skinCatalogData();
+    if (!data) {
+      toast('Publique ou prepare a skin primeiro.', true);
+      return false;
+    }
+    await samu.copyText(data);
+    toast('Dados da skin copiados. Envie para o dono do servidor se preferir.');
+    return true;
+  } catch {
+    toast('Não foi possível copiar os dados da skin.', true);
+    return false;
   }
 }
 
@@ -2162,6 +2317,19 @@ async function initSkins() {
     const skrBtn = $('#btn-open-skinsrestorer');
     if (skrBtn) skrBtn.addEventListener('click', () => {
       if (typeof samu.openSkinsRestorer === 'function') samu.openSkinsRestorer().catch(() => {});
+    });
+
+    const publishCatalogBtn = $('#btn-publish-skin');
+    if (publishCatalogBtn) publishCatalogBtn.addEventListener('click', () => {
+      publishSkinCatalog().catch(console.error);
+    });
+    const refreshCatalogBtn = $('#btn-refresh-catalog');
+    if (refreshCatalogBtn) refreshCatalogBtn.addEventListener('click', () => {
+      refreshSkinCatalog().catch(console.error);
+    });
+    const copyCatalogBtn = $('#btn-copy-skin-data');
+    if (copyCatalogBtn) copyCatalogBtn.addEventListener('click', () => {
+      copySkinCatalogData().catch(console.error);
     });
 
     const nickInput = $('#skin-username');

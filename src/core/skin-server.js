@@ -7,6 +7,7 @@ const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 const { fetchJson, downloadFile, sha1 } = require('./download');
+const { offlineUuid } = require('./accounts');
 
 const AUTHLIB_FALLBACK = 'https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar';
 const AUTHLIB_MIN_BYTES = 100 * 1024;
@@ -66,13 +67,15 @@ function readBody(req, limit = 1024 * 1024) {
 }
 
 class SkinServer {
-  constructor(root, log) {
+  constructor(root, log, opts = {}) {
     this.root = root;
     this.log = log || (() => {});
+    this.registry = opts.registry || null;
     this.server = null;
     this.port = 0;
     this.keys = null;
     this.profile = null;
+    this._seenProfiles = new Set();
     this.accessToken = null;
   }
 
@@ -113,6 +116,18 @@ class SkinServer {
     if (!account || !account.username) throw new Error('Conta inválida para skins');
     await this.ensureStarted();
     this.accessToken = crypto.randomBytes(16).toString('hex');
+    this._seenProfiles.clear();
+
+    // O jogo consulta este servidor também para os outros jogadores. Antes de
+    // iniciar, garante que o catálogo esteja carregado (o cache local serve de
+    // reserva se o GitHub estiver indisponível).
+    if (this.registry) {
+      try {
+        await this.registry.refreshIfStale({ timeoutMs: 5000 });
+      } catch (err) {
+        if (this.log) this.log('[skins] aviso: catálogo indisponível: ' + ((err && err.message) || err));
+      }
+    }
 
     let skinPath = null;
     const skinName = account.skin && account.skin.name;
@@ -173,29 +188,56 @@ class SkinServer {
     res.end();
   }
 
+  /** Perfil com uma textura assinada pela chave que o authlib-injector confia. */
+  signedTextureProfile(id, name, url, variant) {
+    const texture = {
+      timestamp: Date.now(),
+      profileId: id,
+      profileName: name,
+      textures: { SKIN: { url } }
+    };
+    if (variant === 'slim') texture.textures.SKIN.metadata = { model: 'slim' };
+    const value = Buffer.from(JSON.stringify(texture)).toString('base64');
+    const signature = crypto.sign('sha1', Buffer.from(value), this.keys.privateKey).toString('base64');
+    return {
+      id,
+      name,
+      properties: [{ name: 'textures', value, signature }]
+    };
+  }
+
   profileObject() {
     const p = this.profile;
     if (!p) return null;
-    const out = { id: p.uuid, name: p.username, properties: [] };
     if (p.textureValue && p.textureSignature) {
       // Textura pública do MineSkin: já vem assinada e pode ser baixada por
       // qualquer cliente, então funciona também quando o servidor repassa a
       // propriedade (SkinsRestorer/authlib-injector).
-      out.properties.push({ name: 'textures', value: p.textureValue, signature: p.textureSignature });
-    } else if (p.skinPath) {
-      const url = `http://127.0.0.1:${this.port}/textures/${p.uuid}/${p.textureHash}.png`;
-      const texture = {
-        timestamp: Date.now(),
-        profileId: p.uuid,
-        profileName: p.username,
-        textures: { SKIN: { url } }
+      return {
+        id: p.uuid,
+        name: p.username,
+        properties: [{ name: 'textures', value: p.textureValue, signature: p.textureSignature }]
       };
-      if (p.variant === 'slim') texture.textures.SKIN.metadata = { model: 'slim' };
-      const value = Buffer.from(JSON.stringify(texture)).toString('base64');
-      const signature = crypto.sign('sha1', Buffer.from(value), this.keys.privateKey).toString('base64');
-      out.properties.push({ name: 'textures', value, signature });
     }
-    return out;
+    if (p.skinPath) {
+      const url = `http://127.0.0.1:${this.port}/textures/${p.uuid}/${p.textureHash}.png`;
+      return this.signedTextureProfile(p.uuid, p.username, url, p.variant);
+    }
+    return { id: p.uuid, name: p.username, properties: [] };
+  }
+
+  /** Perfil da conta ativa ou de outro jogador presente no catálogo. */
+  profileObjectFor(uuid) {
+    const want = String(uuid || '').replace(/-/g, '').toLowerCase();
+    if (!want) return null;
+    if (this.profile && want === this.profile.uuid) return this.profileObject();
+    const entry = this.registry && this.registry.getForUuid(want);
+    if (!entry) return null;
+    if (this.log && !this._seenProfiles.has(want)) {
+      this._seenProfiles.add(want);
+      this.log(`[skins] ${entry.username}: skin do catálogo aplicada.`);
+    }
+    return this.signedTextureProfile(entry.uuid, entry.username, entry.url, entry.variant);
   }
 
   async handle(req, res) {
@@ -259,10 +301,15 @@ class SkinServer {
 
     const profileMatch = p.match(/^\/api\/yggdrasil\/sessionserver\/session\/minecraft\/profile\/([^/]+)$/);
     if (profileMatch && method === 'GET') {
-      const profile = this.profileObject();
-      if (!profile) return this.sendEmpty(res, 204);
       const want = profileMatch[1].replace(/-/g, '').toLowerCase();
-      if (want !== profile.id) return this.sendEmpty(res, 204);
+      const profile = this.profileObjectFor(want);
+      if (!profile) {
+        if (this.log && !this._seenProfiles.has(want)) {
+          this._seenProfiles.add(want);
+          this.log(`[skins] ${want}: fora do catálogo, usando skin padrão.`);
+        }
+        return this.sendEmpty(res, 204);
+      }
       return this.sendJson(res, 200, profile);
     }
 

@@ -661,23 +661,35 @@
           <div class="panel panel-span-2" id="skin-multiplayer-panel">
             <div class="panel-header panel-header-row">
               <div>
-                <h3 class="panel-title">Multiplayer</h3>
-                <p class="muted tiny">Para os outros jogadores verem sua skin em servidores offline.</p>
+                <h3 class="panel-title">Skins no multiplayer</h3>
+                <p class="muted tiny">Sua skin automática para quem usa o SamuLauncher, sem plugin no servidor.</p>
               </div>
-              <span class="badge" id="skin-mp-badge">Requer plugin no servidor</span>
+              <span class="badge" id="skin-mp-badge">Verificando catálogo</span>
             </div>
             <div class="skin-mp-body">
-              <p class="muted small">Em servidores offline, o servidor não conhece a textura da sua conta. A solução padrão é o plugin <strong>SkinsRestorer</strong> no servidor. O SamuLauncher publica a skin no MineSkin e deixa o comando pronto para você colar no chat.</p>
-              <div id="skin-mp-status" class="skin-mp-status muted small" aria-live="polite">Verificando a skin da conta ativa...</div>
-              <div id="skin-mp-command-box" class="skin-mp-command hidden">
-                <code id="skin-mp-command"></code>
-                <button id="btn-copy-skin-command" class="btn-secondary btn-small" type="button">Copiar comando</button>
-              </div>
+              <p class="muted small">Em servidores offline, o servidor não envia a textura da sua conta. O SamuLauncher publica a skin no catálogo e cada cliente aplica a textura localmente. Quem usa o launcher vê a skin automaticamente; outros launchers continuam precisando de SkinsRestorer.</p>
+              <div id="skin-catalog-status" class="skin-mp-status muted small" aria-live="polite">Verificando o catálogo de skins...</div>
               <div class="skin-mp-actions">
-                <button id="btn-prepare-skin-mp" class="btn-primary btn-small" type="button">Preparar skin</button>
-                <button id="btn-open-skinsrestorer" class="btn-secondary btn-small" type="button">Como instalar no servidor</button>
+                <button id="btn-publish-skin" class="btn-primary btn-small" type="button">Publicar minha skin</button>
+                <button id="btn-refresh-catalog" class="btn-secondary btn-small" type="button">Atualizar catálogo</button>
+                <button id="btn-copy-skin-data" class="btn-secondary btn-small hidden" type="button">Copiar dados</button>
               </div>
-              <p class="muted tiny skin-mp-note">A textura fica pública em <code>textures.minecraft.net</code>. O comando só funciona se o servidor tiver o SkinsRestorer e você tiver permissão para usar <code>/skin url</code>.</p>
+              <p class="muted tiny skin-mp-note">A publicação abre uma issue no GitHub do SamuLauncher; é preciso estar logado no GitHub. Feche a issue para remover a skin do catálogo. A textura fica pública em <code>textures.minecraft.net</code>.</p>
+
+              <details class="skin-mp-details">
+                <summary>SkinsRestorer (para quem usa outro launcher)</summary>
+                <p class="muted small">Se o servidor tiver o plugin <strong>SkinsRestorer</strong>, você também pode aplicar a skin pelo chat. Isso vale para todos os jogadores, inclusive os que não usam o SamuLauncher.</p>
+                <div id="skin-mp-status" class="skin-mp-status muted small" aria-live="polite">Verificando a skin da conta ativa...</div>
+                <div id="skin-mp-command-box" class="skin-mp-command hidden">
+                  <code id="skin-mp-command"></code>
+                  <button id="btn-copy-skin-command" class="btn-secondary btn-small" type="button">Copiar comando</button>
+                </div>
+                <div class="skin-mp-actions">
+                  <button id="btn-prepare-skin-mp" class="btn-primary btn-small" type="button">Preparar skin</button>
+                  <button id="btn-open-skinsrestorer" class="btn-secondary btn-small" type="button">Como instalar no servidor</button>
+                </div>
+                <p class="muted tiny skin-mp-note">O comando só funciona se o servidor tiver o SkinsRestorer e você tiver permissão para usar <code>/skin url</code>.</p>
+              </details>
             </div>
           </div>
 

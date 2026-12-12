@@ -156,7 +156,19 @@ class GameLauncher {
     if (opts.fullscreen) game.push('--fullscreen');
     if (opts.server) {
       const [host, port] = String(opts.server).split(':');
-      if (host) { game.push('--server', host); if (port) game.push('--port', port); }
+      if (host) {
+        const addr = port ? `${host}:${port}` : host;
+        // 1.20+ trocou --server/--port por --quickPlayMultiplayer no cliente.
+        const base = String(version.id || version.inheritsFrom || '');
+        const m = base.match(/(\d+)\.(\d+)/);
+        const modern = !!m && (Number(m[1]) > 1 || (Number(m[1]) === 1 && Number(m[2]) >= 20));
+        if (modern) {
+          game.push('--quickPlayMultiplayer', addr);
+        } else {
+          game.push('--server', host);
+          if (port) game.push('--port', port);
+        }
+      }
     }
 
     return { exe: javaPath, args: [...jvm, version.mainClass, ...game], gameDir, nativesDir };

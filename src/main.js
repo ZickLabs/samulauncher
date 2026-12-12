@@ -23,6 +23,7 @@ const { GameLauncher } = require('./core/launch');
 const { AccountStore } = require('./core/accounts');
 const { SkinManager } = require('./core/skins');
 const { SkinServer } = require('./core/skin-server');
+const { SkinRegistry } = require('./core/skin-registry');
 const { LoaderManager } = require('./core/loaders');
 const { InstanceStore, cleanName } = require('./core/instances');
 const { ModsService } = require('./core/mods');
@@ -164,14 +165,18 @@ function buildServices() {
   const instances = new InstanceStore(root, { log: sendLog });
   const launcher = new GameLauncher({ root, log: sendLog, installer, getSettings: readSettings });
   launcher.onChange((st) => { sendToRenderer('samu:game-state', st); syncDiscordGame(st); });
-  const skinServer = new SkinServer(root, sendLog);
+  const skinRegistry = new SkinRegistry(root, sendLog);
+  const skinServer = new SkinServer(root, sendLog, { registry: skinRegistry });
   const mods = new ModsService({
     root,
     instances,
     log: sendLog,
     onProgress: (job) => sendToRenderer('samu:mods-progress', job)
   });
-  S = { root, versions, installer, java, loaders, accounts, skins, instances, launcher, skinServer, mods };
+  S = { root, versions, installer, java, loaders, accounts, skins, instances, launcher, skinRegistry, skinServer, mods };
+  // Aquece o catálogo em segundo plano; a interface e o jogo aguardam se
+  // precisarem de uma versão mais nova.
+  skinRegistry.refreshIfStale().catch(() => {});
 }
 
 // uma operação pesada por vez (instalar / launch)
@@ -355,28 +360,34 @@ app.whenReady().then(() => {
   });
   wire('skins:multiplayerStatus', async () => {
     const account = await S.accounts.getActive();
-    if (!account) return { ready: false, reason: 'no-account' };
-    if (!account.skin || !account.skin.name) return { ready: false, reason: 'no-skin' };
+    // A interface também usa esta chamada para mostrar o catálogo. Se o cache
+    // estiver velho, atualiza antes de responder (com timeout curto).
+    try { await S.skinRegistry.refreshIfStale({ timeoutMs: 6000 }); } catch { /* usa o cache */ }
+    const catalog = S.skinRegistry.status(account);
+    const out = (obj) => ({ ...obj, accountType: account ? account.type : '', catalog });
+
+    if (!account) return out({ ready: false, reason: 'no-account' });
+    if (!account.skin || !account.skin.name) return out({ ready: false, reason: 'no-skin' });
     const skinName = account.skin.name;
     const variant = account.skin.variant === 'slim' ? 'slim' : 'classic';
     const mp = account.skin.multiplayer;
-    if (!mp) return { ready: false, reason: 'not-prepared', skin: skinName, variant };
+    if (!mp) return out({ ready: false, reason: 'not-prepared', skin: skinName, variant });
     // Confere se a textura guardada ainda corresponde ao arquivo atual. Sem isso,
     // trocar o PNG mantendo o mesmo nome exibiria um comando desatualizado.
     const local = await S.skins.listLocal();
     const skin = local.find(s => s.name === skinName);
-    if (!skin) return { ready: false, reason: 'missing-file', skin: skinName, variant };
+    if (!skin) return out({ ready: false, reason: 'missing-file', skin: skinName, variant });
     let hash = '';
     try {
       hash = crypto.createHash('sha256').update(await fsp.readFile(skin.path)).digest('hex');
     } catch {
-      return { ready: false, reason: 'missing-file', skin: skinName, variant };
+      return out({ ready: false, reason: 'missing-file', skin: skinName, variant });
     }
     const publicVariant = mp.variant === 'slim' ? 'slim' : 'classic';
     if (mp.hash !== hash || publicVariant !== variant) {
-      return { ready: false, reason: 'stale', skin: skinName, variant };
+      return out({ ready: false, reason: 'stale', skin: skinName, variant });
     }
-    return {
+    return out({
       ready: true,
       skin: skinName,
       variant: publicVariant,
@@ -384,7 +395,58 @@ app.whenReady().then(() => {
       uuid: mp.uuid || '',
       at: mp.at || 0,
       command: `/skin url "${mp.url}" ${publicVariant}`
+    });
+  });
+
+  wire('skins:catalogStatus', async () => {
+    const account = await S.accounts.getActive();
+    try { await S.skinRegistry.refreshIfStale({ timeoutMs: 6000 }); } catch { /* usa o cache */ }
+    return S.skinRegistry.status(account);
+  });
+
+  wire('skins:refreshCatalog', async () => {
+    const account = await S.accounts.getActive();
+    await S.skinRegistry.refresh({ timeoutMs: 10000 });
+    return S.skinRegistry.status(account);
+  });
+
+  wire('skins:publishCatalog', async () => {
+    const account = await S.accounts.getActive();
+    if (!account) throw new Error('Adicione uma conta offline antes de publicar a skin.');
+    if (account.type === 'msa') throw new Error('Contas originais já têm a skin na Mojang; o catálogo é para contas offline.');
+    const skinName = account.skin && account.skin.name;
+    if (!skinName) throw new Error('Aplique uma skin à conta ativa primeiro.');
+    const local = await S.skins.listLocal();
+    const skin = local.find(s => s.name === skinName);
+    if (!skin) throw new Error('A skin ativa não foi encontrada no disco. Aplique outra skin.');
+    const variant = account.skin.variant === 'slim' ? 'slim' : 'classic';
+    const info = await S.skins.ensureMultiplayerSkin(skin.path, variant);
+    await S.accounts.setSkinMultiplayer(info);
+    const updated = await S.accounts.getActive();
+    const entry = S.skinRegistry.addPending(updated);
+    const issueUrl = S.skinRegistry.buildIssueUrl(updated);
+    if (!entry || !issueUrl) throw new Error('Não foi possível preparar a publicação da skin.');
+    let opened = false;
+    try {
+      await shell.openExternal(issueUrl);
+      opened = true;
+    } catch { /* a interface mostra o link para copiar */ }
+    sendLog(`[skins] publicação da skin de ${updated.username} ${opened ? 'aberta no navegador' : 'pronta'}: ${issueUrl}`);
+    return {
+      ...info,
+      username: updated.username,
+      skin: skinName,
+      variant,
+      entry,
+      issueUrl,
+      opened,
+      catalog: S.skinRegistry.status(updated)
     };
+  });
+
+  wire('skins:catalogData', async () => {
+    const account = await S.accounts.getActive();
+    return S.skinRegistry.buildIssueJson(account);
   });
   wire('skins:openSkinsRestorer', async () => {
     await shell.openExternal('https://skinsrestorer.net/docs/installation');

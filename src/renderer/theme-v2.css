@@ -567,6 +567,7 @@ select option { background: #0b1416; color: #eaf4ee; }
 }
 .badge.green, .badge.ok { color: var(--accent-bright); background: rgba(var(--accent-rgb), 0.1); border-color: rgba(var(--accent-rgb), 0.22); }
 .badge.blue { color: #a8dcff; background: rgba(56,189,248,0.09); border-color: rgba(56,189,248,0.2); }
+.badge.warn { color: #ffe2a8; background: rgba(245,186,82,0.09); border-color: rgba(245,186,82,0.22); }
 .badge.fabric { color: #d8c9ff; background: rgba(167,139,250,0.1); border-color: rgba(167,139,250,0.22); }
 .badge.forge { color: #ffd9c0; background: rgba(249,115,22,0.09); border-color: rgba(249,115,22,0.2); }
 .badge.neoforge { color: #ffe9b8; background: rgba(245,158,11,0.09); border-color: rgba(245,158,11,0.2); }
@@ -807,6 +808,23 @@ select option { background: #0b1416; color: #eaf4ee; }
 .skin-mp-actions .btn-secondary { width: auto; flex: 0 0 auto; }
 .skin-mp-note { line-height: 1.55; }
 .skin-mp-note code { color: #b9dcc8; }
+.skin-mp-details {
+  border-top: 1px solid var(--v2-stroke);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skin-mp-details summary {
+  cursor: pointer;
+  color: #cfe2d8;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  list-style-position: inside;
+}
+.skin-mp-details summary:hover { color: var(--accent-bright); }
+.skin-mp-details[open] summary { margin-bottom: 2px; }
 .theme-option {
   border-radius: 13px;
   border: 1px solid var(--v2-stroke);
