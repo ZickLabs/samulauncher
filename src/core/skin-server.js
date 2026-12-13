@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { fetchJson, downloadFile, sha1 } = require('./download');
 const { offlineUuid } = require('./accounts');
+const { SIGNING_KEYS } = require('./skin-signing-key');
 const { SUPABASE_HOST } = require('./skin-cloud-config');
 
 const AUTHLIB_FALLBACK = 'https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar';
@@ -86,11 +87,10 @@ class SkinServer {
 
   async ensureStarted() {
     if (this.server && this.port) return this.port;
-    this.keys = crypto.generateKeyPairSync('rsa', {
-      modulusLength: 2048,
-      publicKeyEncoding: { type: 'spki', format: 'pem' },
-      privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
-    });
+    // Chave compartilhada por todas as instâncias (ver skin-signing-key.js):
+    // gerar por execução fazia o cliente que entra no mundo ver todos os
+    // outros jogadores com skin padrão por falha de assinatura.
+    this.keys = SIGNING_KEYS;
     this.server = http.createServer((req, res) => {
       this.handle(req, res).catch((err) => {
         try { this.sendJson(res, 500, { error: 'erro interno' }); } catch { /* já respondido */ }
