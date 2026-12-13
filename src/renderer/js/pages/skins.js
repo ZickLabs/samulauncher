@@ -11,7 +11,7 @@
     variant: 'classic',
     loading: true,
     error: '',
-    mp: null,
+    cloud: null,
     catalog: null,
     previewUrl: ''
   };
@@ -31,38 +31,54 @@
     return state.skins.map(s => s.name);
   }
 
-  function mpReasonText(mp) {
-    if (!mp) return 'Verificando...';
-    switch (mp.reason) {
-      case 'no-account': return 'Adicione uma conta offline para usar skins personalizadas.';
-      case 'no-skin': return 'Escolha uma skin e clique em "Aplicar nesta conta".';
-      case 'not-prepared': return 'A textura pública ainda não foi preparada. Use "Preparar textura".';
-      case 'stale': return 'A skin mudou desde a última preparação. Prepare a textura novamente.';
-      case 'missing-file': return 'O arquivo desta skin não está mais no disco. Escolha outra.';
-      default: return mp.ready ? 'Sua skin está pronta para servidores compatíveis.' : 'Skin não preparada.';
+  function cloudStatusText(cloud) {
+    if (!cloud || !cloud.loggedIn) {
+      return 'Conecte o Discord uma única vez. Depois disso, aplicar uma skin é suficiente para publicá-la para todos os jogadores do Zick.';
     }
+    const a = cloud.account;
+    if (!a) return 'Crie uma conta offline e aplique uma skin para publicar automaticamente.';
+    if (a.type === 'msa') return 'Esta é uma conta original: a skin já é exibida pela Mojang, sem precisar do catálogo.';
+    if (!a.hasSkin) return 'Escolha uma skin e clique em "Aplicar nesta conta". A publicação acontece sozinha.';
+    if (a.published) return 'Sua skin está publicada. Outros jogadores do Zick já podem vê-la ao entrar no servidor.';
+    if (a.stale) return 'A skin mudou desde a última publicação. Aplique novamente para atualizar o catálogo.';
+    return 'Sua skin ainda não está no catálogo. Use "Publicar agora" para enviar.';
   }
 
-  function mpHtml() {
-    const mp = state.mp;
-    const status = mp && mp.ready ? `<span class="badge success">pronta</span>` : `<span class="badge warn">${mp && mp.reason ? 'pendente' : '...'}</span>`;
-    const command = mp && mp.ready && mp.command;
-    return `<div class="side-panel" id="skin-mp-panel">
+  function cloudHtml() {
+    const cloud = state.cloud;
+    const logged = !!(cloud && cloud.loggedIn);
+    const a = cloud && cloud.account;
+    let badge = '<span class="badge neutral">desconectado</span>';
+    if (logged) {
+      if (!a) badge = '<span class="badge neutral">sem conta</span>';
+      else if (a.type === 'msa') badge = '<span class="badge neutral">Mojang</span>';
+      else if (!a.hasSkin) badge = '<span class="badge warn">sem skin</span>';
+      else if (a.published) badge = '<span class="badge success">publicada</span>';
+      else badge = '<span class="badge warn">pendente</span>';
+    }
+    const user = cloud && cloud.user;
+    const avatar = user && user.avatar
+      ? `<span class="account-avatar small"><img src="${esc(user.avatar)}" alt=""></span>`
+      : `<span class="account-avatar small placeholder"><span class="avatar-fallback">${esc((user && user.name || '?').slice(0, 1).toUpperCase())}</span></span>`;
+    const canRetry = logged && a && a.type !== 'msa' && a.hasSkin && !a.published;
+    return `<div class="side-panel" id="skin-cloud-panel">
       <div class="row-between">
-        <h3>${icon('wifi', 14)} Multiplayer</h3>
-        ${status}
+        <h3>${icon('cloud', 14)} Publicação automática</h3>
+        ${badge}
       </div>
-      <p class="tiny" style="line-height:1.6;margin:0 0 10px">${esc(mpReasonText(mp))}</p>
-      ${command ? `<div class="row" style="gap:5px">
-        <code class="mono truncate" style="flex:1;font-size:9.5px;padding:8px 9px;border-radius:8px;background:rgba(0,0,0,.3);border:1px solid var(--line)">${esc(command)}</code>
-        <button class="icon-btn" data-act="skin-copy-command" title="Copiar comando">${icon('copy', 13)}</button>
+      <p class="tiny" style="line-height:1.6;margin:0 0 10px">${esc(cloudStatusText(cloud))}</p>
+      ${cloud && cloud.error ? `<p class="tiny" style="color:var(--warn);margin:0 0 10px">${esc(cloud.error)}</p>` : ''}
+      ${logged ? `<div class="row" style="gap:8px;align-items:center;margin-bottom:10px">
+        ${avatar}
+        <span class="tiny" style="line-height:1.4">Conectado como<br><b style="color:var(--text)">${esc((user && user.name) || 'Discord')}</b></span>
       </div>` : ''}
-      <div class="row mt-10" style="gap:6px;flex-wrap:wrap">
-        <button class="btn btn-soft btn-sm" data-act="skin-prepare" ${mp && mp.reason === 'no-account' ? 'disabled' : ''}>${icon('cloud', 13)} Preparar textura</button>
-        <button class="btn btn-ghost btn-sm" data-act="skin-publish">${icon('upload', 13)} Publicar</button>
-        <button class="btn btn-ghost btn-sm" data-act="skin-open-guide">${icon('external', 13)} Guia</button>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        ${!logged
+          ? `<button class="btn btn-primary btn-sm" data-act="skin-cloud-login">${icon('discord', 13)} Conectar Discord</button>`
+          : `${canRetry ? `<button class="btn btn-soft btn-sm" data-act="skin-cloud-publish">${icon('upload', 13)} Publicar agora</button>` : ''}
+             <button class="btn btn-ghost btn-sm" data-act="skin-cloud-logout">Desconectar</button>`}
       </div>
-      <p class="tiny mt-10" style="line-height:1.55;margin-bottom:0">A textura é enviada para um serviço público. Em servidores, o SkinsRestorer (ou plugin compatível) aplica a URL automaticamente.</p>
+      <p class="tiny mt-10" style="line-height:1.55;margin-bottom:0">A textura fica no catálogo público do Zick. O nome de jogador pertence à primeira conta que publicar; ninguém mais pode sobrescrevê-lo.</p>
     </div>`;
   }
 
@@ -73,7 +89,6 @@
     const flags = catalog
       ? [
         catalog.published ? '<span class="badge success">publicada</span>' : '',
-        catalog.pending ? '<span class="badge warn">em análise</span>' : '',
         catalog.stale ? '<span class="badge neutral">desatualizada</span>' : '',
         catalog.error ? '<span class="badge danger">offline</span>' : ''
       ].join('')
@@ -119,7 +134,7 @@
       <div class="page-head-copy">
         <span class="eyebrow">${icon('shirt', 12)} Personalização</span>
         <h1>Skins</h1>
-        <p>Envie sua skin, veja em 3D e aplique na conta ativa. Skins offline também podem ser exibidas em servidores compatíveis.</p>
+        <p>Envie sua skin, veja em 3D e aplique na conta ativa. Com o Discord conectado, ela é publicada automaticamente para os outros jogadores do Zick.</p>
       </div>
       <div class="page-head-actions">
         <button class="btn btn-ghost" data-act="nav" data-page="accounts">${icon('users', 15)} Contas</button>
@@ -179,7 +194,7 @@
             <small>Também aceitamos o formato antigo 64×32.</small>
           </div>
         </section>
-        ${mpHtml()}
+        ${cloudHtml()}
         ${catalogHtml()}
       </div>
     </div>`;
@@ -212,8 +227,15 @@
       const applied = account && account.skin && account.skin.name;
       state.variant = account && account.skin && account.skin.variant === 'slim' ? 'slim' : 'classic';
       state.selected = (applied && out.some(s => s.name === applied)) ? applied : (out[0] ? out[0].name : null);
-      state.mp = await Z.api.skinMultiplayerStatus().catch(err => ({ ready: false, reason: 'error', error: err.message }));
-      state.catalog = state.mp && state.mp.catalog ? state.mp.catalog : await Z.api.skinCatalogStatus().catch(() => null);
+      state.cloud = await Z.api.skinCloudStatus().catch(err => ({
+        loggedIn: false,
+        user: null,
+        account: null,
+        error: err.message
+      }));
+      state.catalog = state.cloud && state.cloud.catalog
+        ? state.cloud.catalog
+        : await Z.api.skinCatalogStatus().catch(() => null);
     } catch (err) {
       state.error = err.message || String(err);
     }
@@ -305,7 +327,13 @@
       await Z.refreshAccounts();
       await loadAll();
       rerender();
-      Z.toast(result && result.noAccount ? 'Skin salva. Crie uma conta para aplicá-la.' : `Skin "${skin.name}" aplicada.`, 'success');
+      if (result && result.noAccount) {
+        Z.toast('Skin salva. Crie uma conta para aplicá-la.', 'success');
+      } else if (state.cloud && state.cloud.loggedIn) {
+        Z.toast(`Skin "${skin.name}" aplicada. Publicando no catálogo...`, 'info', 3000);
+      } else {
+        Z.toast(`Skin "${skin.name}" aplicada. Conecte o Discord para publicá-la automaticamente.`, 'info', 4500);
+      }
     } catch (err) {
       Z.toast(err.message || String(err), 'error');
     }
@@ -378,52 +406,59 @@
     } catch (err) { Z.toast(err.message || String(err), 'error'); }
   });
 
-  Z.action('skin-copy-command', async () => {
-    if (!state.mp || !state.mp.command) return;
-    try {
-      await Z.api.copyText(state.mp.command);
-      Z.toast('Comando copiado.', 'success', 2000);
-    } catch (err) { Z.toast(err.message || String(err), 'error'); }
-  });
-
-  Z.action('skin-prepare', async (data, el) => {
+  Z.action('skin-cloud-login', async (data, el) => {
     const btn = el;
-    const html = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner sm"></span> Preparando...';
+    btn.innerHTML = '<span class="spinner sm"></span> Abrindo Discord...';
     try {
-      await Z.api.prepareSkinMultiplayer({});
-      state.mp = await Z.api.skinMultiplayerStatus();
-      if (state.mp && state.mp.catalog) state.catalog = state.mp.catalog;
+      const result = await Z.api.skinCloudLogin();
+      await Z.refreshAccounts();
+      await loadAll();
       rerender();
-      Z.toast(state.mp && state.mp.ready ? 'Textura pública pronta.' : 'Textura atualizada.', 'success');
+      const publish = result && result.publish;
+      if (publish && publish.ok) {
+        Z.toast('Discord conectado e skin publicada!', 'success', 4000);
+      } else if (publish && publish.error && !['no-skin', 'no-account', 'msa'].includes(publish.code)) {
+        Z.toast('Discord conectado. ' + publish.error, 'warn', 6000);
+      } else {
+        Z.toast('Discord conectado. A publicação agora é automática.', 'success', 4000);
+      }
     } catch (err) {
-      Z.toast(err.message || String(err), 'error');
+      Z.toast(err.message || String(err), 'error', 6000);
       btn.disabled = false;
-      btn.innerHTML = html;
+      btn.innerHTML = `${icon('discord', 13)} Conectar Discord`;
     }
   });
 
-  Z.action('skin-publish', async (data, el) => {
+  Z.action('skin-cloud-publish', async (data, el) => {
     const btn = el;
-    const html = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner sm"></span> Publicando...';
     try {
-      const result = await Z.api.publishSkinCatalog();
-      state.mp = await Z.api.skinMultiplayerStatus();
-      state.catalog = result && result.catalog ? result.catalog : state.mp.catalog;
+      const result = await Z.api.skinCloudPublish();
+      await Z.refreshAccounts();
+      await loadAll();
       rerender();
-      if (result && result.issueUrl) {
-        try { await Z.api.copyText(result.issueUrl); } catch { /* ignora */ }
-        Z.toast(result.opened ? 'Issue de publicação aberta no navegador.' : 'Link da publicação copiado.', 'success');
+      if (result && result.ok) {
+        Z.toast('Skin publicada! Outros jogadores do Zick já podem vê-la.', 'success', 4500);
       } else {
-        Z.toast('Publicação preparada.', 'success');
+        Z.toast((result && result.error) || 'Não foi possível publicar a skin.', 'error', 6000);
       }
     } catch (err) {
       Z.toast(err.message || String(err), 'error');
       btn.disabled = false;
-      btn.innerHTML = html;
+      btn.innerHTML = `${icon('upload', 13)} Publicar agora`;
+    }
+  });
+
+  Z.action('skin-cloud-logout', async () => {
+    try {
+      await Z.api.skinCloudLogout();
+      await loadAll();
+      rerender();
+      Z.toast('Discord desconectado. Sua skin continua no catálogo.', 'success', 4000);
+    } catch (err) {
+      Z.toast(err.message || String(err), 'error');
     }
   });
 
@@ -443,7 +478,20 @@
     }
   });
 
-  Z.action('skin-open-guide', () => Z.api.openSkinsRestorer().catch(err => Z.toast(err.message, 'error')));
+  // Publicação automática em segundo plano: atualiza a tela quando termina.
+  if (Z.api.onSkinCloud) {
+    Z.api.onSkinCloud(async (result) => {
+      if (!result || Z.state.page !== 'skins') return;
+      if (result.ok) {
+        await loadAll();
+        if (Z.state.page === 'skins') rerender();
+        Z.toast('Skin publicada! Outros jogadores do Zick já podem vê-la.', 'success', 4500);
+      } else if (result.code !== 'login' && result.error) {
+        Z.toast(result.error, 'error', 6000);
+      }
+    });
+  }
+
   Z.action('skin-reset', () => { if (viewer) viewer.resetView(); });
   Z.action('skin-rotate', () => {
     if (!viewer) return;

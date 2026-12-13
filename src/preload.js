@@ -68,6 +68,10 @@ contextBridge.exposeInMainWorld('zick', {
   saveSkin: (name, pngBase64) => call('skins:save', { name, pngBase64 }),
   removeSkin: (name) => call('skins:remove', { name }),
   applySkin: (name, variant) => call('skins:apply', { name, variant }),
+  skinCloudStatus: () => call('skins:cloudStatus'),
+  skinCloudLogin: () => call('skins:cloudLogin'),
+  skinCloudLogout: () => call('skins:cloudLogout'),
+  skinCloudPublish: () => call('skins:cloudPublish'),
   prepareSkinMultiplayer: (opts) => call('skins:prepareMultiplayer', opts || {}),
   skinMultiplayerStatus: () => call('skins:multiplayerStatus'),
   skinCatalogStatus: () => call('skins:catalogStatus'),
@@ -131,5 +135,6 @@ contextBridge.exposeInMainWorld('zick', {
   onModsProgress: (cb) => listen('zick:mods-progress', cb),
   onUpdateStatus: (cb) => listen('zick:update-status', cb),
   onDiscordStatus: (cb) => listen('zick:discord-status', cb),
+  onSkinCloud: (cb) => listen('zick:skin-cloud', cb),
   onWindowMaximized: (cb) => listen('zick:window-maximized', cb)
 });

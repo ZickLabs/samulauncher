@@ -15,6 +15,7 @@ const fsp = require('fs/promises');
 const path = require('path');
 const { fetchBuffer } = require('./download');
 const { offlineUuid } = require('./accounts');
+const { STORAGE_PUBLIC_PREFIX, isCloudTextureUrl } = require('./skin-cloud-config');
 
 const REPO = 'ZickLabs/zick-launcher-site';
 const ISSUES_URL = `https://api.github.com/repos/${REPO}/issues?state=open&per_page=100&sort=created&direction=desc`;
@@ -24,6 +25,7 @@ const CACHE_VERSION = 2;
 const CACHE_MAX_AGE = 30 * 60 * 1000;
 const USERNAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 const TEXTURE_RE = /^https:\/\/textures\.minecraft\.net\/texture\/[0-9a-f]{64}$/;
+const CLOUD_PATH_RE = /^[0-9a-f-]{36}\/[A-Za-z0-9._-]+\.png$/;
 const HASH_RE = /^[0-9a-f]{64}$/;
 const MAX_ISSUE_PAGES = 2;
 
@@ -36,7 +38,7 @@ function normalizeEntry(username, raw, source = 'github') {
   const name = String(raw.username || username || '').trim();
   if (!USERNAME_RE.test(name)) return null;
   const url = String(raw.url || '').trim().replace(/^http:\/\//i, 'https://').toLowerCase();
-  if (!TEXTURE_RE.test(url)) return null;
+  if (!TEXTURE_RE.test(url) && !isCloudTextureUrl(url)) return null;
   const variant = raw.variant === 'slim' ? 'slim' : 'classic';
   return {
     username: name,
@@ -47,8 +49,25 @@ function normalizeEntry(username, raw, source = 'github') {
     // o servidor manda para os clientes em online-mode=false.
     uuid: rawUuid(offlineUuid(name)),
     at: Number(raw.at) || 0,
-    source: source === 'pending' ? 'pending' : 'github'
+    source: source === 'pending' ? 'pending' : (source === 'supabase' ? 'supabase' : 'github')
   };
+}
+
+/** Converte uma linha da tabela public.skins na entrada do catálogo. */
+function normalizeCloudRow(row) {
+  if (!row || typeof row !== 'object') return null;
+  const display = String(row.display_name || '').trim();
+  const fallback = String(row.username || '').trim();
+  const name = USERNAME_RE.test(display) ? display : (USERNAME_RE.test(fallback) ? fallback : '');
+  if (!name) return null;
+  const texturePath = String(row.texture_path || '').trim();
+  if (!CLOUD_PATH_RE.test(texturePath)) return null;
+  return normalizeEntry(name, {
+    username: name,
+    variant: row.model === 'slim' ? 'slim' : 'classic',
+    url: `${STORAGE_PUBLIC_PREFIX}${texturePath}`,
+    at: Date.parse(row.updated_at || '') || 0
+  }, 'supabase');
 }
 
 function extractIssueJson(body) {
@@ -82,7 +101,10 @@ function normalizeList(data) {
     : (data && typeof data === 'object' && !Array.isArray(data) ? data : {});
   for (const [key, value] of Object.entries(entries)) {
     if (!value || typeof value !== 'object') continue;
-    const entry = normalizeEntry(key, value, value.source === 'pending' ? 'pending' : 'github');
+    const source = value.source === 'pending'
+      ? 'pending'
+      : (value.source === 'supabase' || isCloudTextureUrl(value.url) ? 'supabase' : 'github');
+    const entry = normalizeEntry(key, value, source);
     if (entry) out.set(entry.username.toLowerCase(), entry);
   }
   return out;
@@ -100,9 +122,10 @@ async function fetchJsonTimeout(url, timeoutMs) {
 }
 
 class SkinRegistry {
-  constructor(root, log) {
+  constructor(root, log, opts = {}) {
     this.root = root;
     this.log = log || (() => {});
+    this.cloud = opts.cloud || null;
     this.file = path.join(root, 'cache', 'multiplayer-skins.json');
     this.entriesMap = new Map();
     this.byUuid = new Map();
@@ -159,9 +182,9 @@ class SkinRegistry {
   }
 
   /**
-   * Busca as issues abertas do repositório do site e substitui as entradas do
-   * catálogo. Entradas "pending" (publicadas por esta máquina mas ainda não
-   * confirmadas no GitHub) são mantidas.
+   * Busca o catálogo novo no Supabase e, durante a transição da beta.1, também
+   * as issues abertas do repositório do site. Entradas do Supabase têm
+   * prioridade sobre uma issue antiga com o mesmo nome.
    */
   async refresh(opts = {}) {
     if (this._loading) return this._loading;
@@ -169,34 +192,59 @@ class SkinRegistry {
     this._lastAttempt = Date.now();
     this._loading = (async () => {
       await this.ensureLoaded();
-      try {
-        const remote = new Map();
+      let cloudError = null;
+      let githubError = null;
+
+      const cloudTask = (async () => {
+        if (!this.cloud) return null;
+        const rows = await this.cloud.fetchCatalog({ timeoutMs });
+        const map = new Map();
+        for (const row of rows) {
+          const entry = normalizeCloudRow(row);
+          if (entry) map.set(entry.username.toLowerCase(), entry);
+        }
+        return map;
+      })().catch((err) => { cloudError = err; return null; });
+
+      const githubTask = (async () => {
+        const map = new Map();
         for (let page = 1; page <= MAX_ISSUE_PAGES; page++) {
           const data = await fetchJsonTimeout(`${ISSUES_URL}&page=${page}`, timeoutMs);
           if (!Array.isArray(data)) throw new Error('resposta inesperada do GitHub');
           for (const issue of data) {
             const entry = parseIssue(issue);
-            if (entry) remote.set(entry.username.toLowerCase(), entry);
+            if (entry) map.set(entry.username.toLowerCase(), entry);
           }
           if (data.length < 100) break;
         }
-        const pending = new Map();
-        for (const [key, entry] of this.entriesMap) {
-          if (entry.source === 'pending') pending.set(key, entry);
-        }
-        this.entriesMap = pending;
-        for (const [key, entry] of remote) this.entriesMap.set(key, entry);
-        this.updatedAt = Date.now();
-        this.lastError = '';
-        this.source = 'github';
-        this._rebuildIndex();
-        await this._save();
-        this.log(`[skins] catálogo multiplayer atualizado (${remote.size} skin(s) publicada(s)).`);
-      } catch (err) {
+        return map;
+      })().catch((err) => { githubError = err; return null; });
+
+      const [cloudMap, githubMap] = await Promise.all([cloudTask, githubTask]);
+
+      if (!cloudMap && !githubMap) {
         this.lastError = 'Não foi possível atualizar o catálogo de skins. Usando a última cópia local.';
         this.source = this.entriesMap.size ? 'cache' : 'none';
-        this.log('[skins] aviso: catálogo multiplayer indisponível: ' + ((err && err.message) || err));
+        this.log('[skins] aviso: catálogo multiplayer indisponível: '
+          + ((cloudError && cloudError.message) || (githubError && githubError.message) || 'sem resposta'));
+        return this.status();
       }
+
+      const pending = new Map();
+      for (const [key, entry] of this.entriesMap) {
+        if (entry.source === 'pending') pending.set(key, entry);
+      }
+      this.entriesMap = pending;
+      if (githubMap) for (const [key, entry] of githubMap) this.entriesMap.set(key, entry);
+      // O Supabase é a fonte oficial; sobrescreve a issue antiga do mesmo nome.
+      if (cloudMap) for (const [key, entry] of cloudMap) this.entriesMap.set(key, entry);
+
+      this.updatedAt = Date.now();
+      this.lastError = '';
+      this.source = cloudMap ? 'supabase' : 'github';
+      this._rebuildIndex();
+      await this._save();
+      this.log(`[skins] catálogo multiplayer atualizado (${this.entriesMap.size} skin(s); fonte: ${this.source}).`);
       return this.status();
     })().finally(() => {
       if (this._loading) this._loading = null;
@@ -226,17 +274,30 @@ class SkinRegistry {
     return this.byUuid.get(rawUuid(uuid)) || null;
   }
 
-  /** Monta a entrada pública a partir da textura já preparada na conta. */
-  buildEntry(account, source = 'github') {
-    const mp = account && account.skin && account.skin.multiplayer;
-    if (!mp || !account || !account.username) return null;
+  /** Monta a entrada pública a partir da textura já publicada na conta. */
+  buildEntry(account, source = 'supabase') {
+    if (!account || !account.username || !account.skin) return null;
+    // O catálogo do Zick (Supabase) tem prioridade sobre a antiga textura do
+    // MineSkin usada pela beta.1.
+    const cloud = account.skin.cloud;
+    if (cloud && cloud.url) {
+      return normalizeEntry(account.username, {
+        username: account.username,
+        variant: cloud.variant,
+        url: cloud.url,
+        hash: cloud.hash,
+        at: cloud.at || Date.now()
+      }, 'supabase');
+    }
+    const mp = account.skin.multiplayer;
+    if (!mp) return null;
     return normalizeEntry(account.username, {
       username: account.username,
       variant: mp.variant,
       url: mp.url,
       hash: mp.hash,
       at: mp.at || Date.now()
-    }, source);
+    }, source === 'supabase' ? 'github' : source);
   }
 
   /** Guarda a skin localmente enquanto a issue não é confirmada no GitHub. */
@@ -253,14 +314,14 @@ class SkinRegistry {
   }
 
   status(account) {
-    const own = account ? this.buildEntry(account, 'github') : null;
+    const own = account ? this.buildEntry(account) : null;
     const entry = account && account.username ? this.getForUsername(account.username) : null;
     let published = false;
     let pending = false;
     let stale = false;
     if (entry && own) {
       const same = entry.url === own.url && entry.variant === own.variant;
-      published = same && entry.source === 'github';
+      published = same && entry.source !== 'pending';
       pending = same && entry.source === 'pending';
       stale = !same;
     } else if (entry && !own) {
@@ -323,6 +384,7 @@ module.exports = {
   NEW_ISSUE_URL,
   TITLE_PREFIX,
   normalizeEntry,
+  normalizeCloudRow,
   parseIssue,
   extractIssueJson,
   rawUuid

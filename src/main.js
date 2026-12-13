@@ -24,6 +24,7 @@ const { AccountStore } = require('./core/accounts');
 const { SkinManager } = require('./core/skins');
 const { SkinServer } = require('./core/skin-server');
 const { SkinRegistry } = require('./core/skin-registry');
+const { SkinCloud } = require('./core/skin-cloud');
 const { LoaderManager } = require('./core/loaders');
 const { InstanceStore, cleanName } = require('./core/instances');
 const { ModsService } = require('./core/mods');
@@ -315,7 +316,8 @@ function buildServices() {
     sendToRenderer('zick:game-state', st);
     syncDiscordGame(st);
   });
-  const skinRegistry = new SkinRegistry(root, sendLog);
+  const skinCloud = new SkinCloud(root, sendLog);
+  const skinRegistry = new SkinRegistry(root, sendLog, { cloud: skinCloud });
   const skinServer = new SkinServer(root, sendLog, { registry: skinRegistry });
   const mods = new ModsService({
     root,
@@ -323,7 +325,7 @@ function buildServices() {
     log: sendLog,
     onProgress: (job) => sendToRenderer('zick:mods-progress', job)
   });
-  S = { root, versions, installer, java, loaders, accounts, skins, instances, launcher, skinRegistry, skinServer, mods };
+  S = { root, versions, installer, java, loaders, accounts, skins, instances, launcher, skinRegistry, skinServer, skinCloud, mods };
   // Aquece o catálogo em segundo plano; a interface e o jogo aguardam se
   // precisarem de uma versão mais nova.
   skinRegistry.refreshIfStale().catch(() => {});
@@ -480,6 +482,72 @@ app.whenReady().then(() => {
     return result;
   }
 
+  /**
+   * Publica a skin da conta ativa no catálogo do Zick (Supabase).
+   * Chamado automaticamente ao aplicar uma skin e ao conectar o Discord.
+   */
+  async function publishActiveSkin(opts = {}) {
+    const account = opts.account || await S.accounts.getActive();
+    if (!account) return { ok: false, code: 'no-account', error: 'Nenhuma conta ativa.' };
+    if (account.type === 'msa') {
+      return { ok: false, code: 'msa', error: 'Contas originais usam a skin da Mojang; não precisam do catálogo.' };
+    }
+    const skinName = account.skin && account.skin.name;
+    if (!skinName) return { ok: false, code: 'no-skin', error: 'Aplique uma skin antes de publicar.' };
+    const session = await S.skinCloud.status();
+    if (!session.loggedIn) {
+      return { ok: false, code: 'login', error: 'Conecte o Discord para publicar sua skin automaticamente.' };
+    }
+    const local = await S.skins.listLocal();
+    const skin = local.find(s => s.name === skinName);
+    if (!skin) return { ok: false, code: 'missing-file', error: 'O arquivo da skin ativa não está mais no disco.' };
+    const variant = account.skin.variant === 'slim' ? 'slim' : 'classic';
+    try {
+      const buf = await fsp.readFile(skin.path);
+      const result = await S.skinCloud.publish({
+        username: account.username,
+        displayName: account.username,
+        model: variant,
+        png: buf
+      });
+      await S.accounts.setSkinCloud({
+        url: result.url,
+        hash: result.hash,
+        variant: result.variant,
+        at: result.at
+      });
+      // Atualiza o catálogo local para os próximos jogos/consultas.
+      await S.skinRegistry.refresh({ timeoutMs: 8000 }).catch(() => {});
+      sendLog(`[skins] ${account.username}: skin publicada no catálogo do Zick.`);
+      return {
+        ok: true,
+        username: account.username,
+        url: result.url,
+        hash: result.hash,
+        variant: result.variant,
+        at: result.at
+      };
+    } catch (err) {
+      const msg = String(err && err.message || err);
+      sendLog(`[skins] aviso: não foi possível publicar a skin de ${account.username}: ${msg}`);
+      return { ok: false, code: (err && err.code) || 'publish', error: msg };
+    }
+  }
+
+  // Uma publicação por vez: se o usuário trocar de skin rápido, a segunda
+  // entra na fila e lê a conta ativa de novo, evitando que uma textura antiga
+  // termine depois e sobrescreva a nova.
+  let skinPublishChain = Promise.resolve();
+  function queueSkinPublish() {
+    skinPublishChain = skinPublishChain.then(async () => {
+      const result = await publishActiveSkin();
+      sendToRenderer('zick:skin-cloud', result);
+    }).catch((err) => {
+      sendToRenderer('zick:skin-cloud', { ok: false, error: String(err && err.message || err) });
+    });
+    return skinPublishChain;
+  }
+
   // ---- versões ----
   wire('versions:list', () => S.versions.listLocal());
   wire('versions:remote', (opts) => S.versions.listRemote(opts || {}));
@@ -533,8 +601,76 @@ app.whenReady().then(() => {
       return uploaded;
     }
     await S.accounts.setActiveSkin(name, variant);
+    // A partir daqui a publicação é automática: sem botão, sem issue, sem
+    // navegador. Se o Discord ainda não foi conectado, a interface mostra o
+    // convite para conectar uma única vez.
+    try {
+      const cloud = await S.skinCloud.status();
+      if (cloud.loggedIn) queueSkinPublish();
+    } catch { /* a skin local já foi aplicada */ }
     return { offline: true, skin: name };
   });
+
+  wire('skins:cloudStatus', async () => {
+    const account = await S.accounts.getActive();
+    const cloud = await S.skinCloud.status();
+    try { await S.skinRegistry.refreshIfStale({ timeoutMs: 5000 }); } catch { /* usa o cache */ }
+    let accountState = null;
+    if (account) {
+      let published = false;
+      let stale = false;
+      const cloudEntry = account.skin && account.skin.cloud;
+      if (cloudEntry && account.skin.name) {
+        try {
+          const local = await S.skins.listLocal();
+          const skin = local.find(s => s.name === account.skin.name);
+          if (skin) {
+            const hash = crypto.createHash('sha256').update(await fsp.readFile(skin.path)).digest('hex');
+            published = cloudEntry.hash === hash
+              && cloudEntry.variant === (account.skin.variant === 'slim' ? 'slim' : 'classic');
+            stale = !published;
+          }
+        } catch { /* arquivo removido */ }
+      }
+      accountState = {
+        username: account.username,
+        type: account.type,
+        hasSkin: !!(account.skin && account.skin.name),
+        skinName: account.skin ? account.skin.name : '',
+        variant: account.skin ? account.skin.variant : '',
+        published,
+        stale,
+        url: cloudEntry ? cloudEntry.url : ''
+      };
+    }
+    return { ...cloud, catalog: S.skinRegistry.status(account), account: accountState };
+  });
+
+  wire('skins:cloudLogin', async () => {
+    const login = await S.skinCloud.login();
+    const account = await S.accounts.getActive();
+    let publish = null;
+    if (account && account.type !== 'msa' && account.skin && account.skin.name) {
+      publish = await publishActiveSkin({ account });
+    }
+    await S.skinRegistry.refresh({ timeoutMs: 8000 }).catch(() => {});
+    return { ...login, publish, session: await S.skinCloud.status() };
+  });
+
+  wire('skins:cloudLogout', async () => {
+    await S.skinCloud.logout();
+    return { loggedIn: false };
+  });
+
+  wire('skins:cloudPublish', async () => {
+    const result = await publishActiveSkin();
+    await S.skinRegistry.refresh({ timeoutMs: 8000 }).catch(() => {});
+    return result;
+  });
+
+  // ---- legado beta.1 (MineSkin + issue no GitHub) ----
+  // Mantido apenas para contas que já tinham uma textura preparada. A
+  // interface nova não usa mais estes canais.
   wire('skins:prepareMultiplayer', async ({ force } = {}) => {
     const account = await S.accounts.getActive();
     if (!account) throw new Error('Adicione uma conta offline antes de preparar a skin.');

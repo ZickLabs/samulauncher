@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { fetchJson, downloadFile, sha1 } = require('./download');
 const { offlineUuid } = require('./accounts');
+const { SUPABASE_HOST } = require('./skin-cloud-config');
 
 const AUTHLIB_FALLBACK = 'https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar';
 const AUTHLIB_MIN_BYTES = 100 * 1024;
@@ -149,10 +150,18 @@ class SkinServer {
 
     const variant = account.skin && account.skin.variant === 'slim' ? 'slim' : 'classic';
     const mp = account.skin && account.skin.multiplayer;
-    // Usa a textura pública do MineSkin quando ela pertence ao mesmo arquivo e
-    // modelo. Assim a propriedade enviada ao jogo é assinada pela Mojang e
-    // aponta para textures.minecraft.net, em vez de 127.0.0.1.
-    const usePublicTexture = !!(
+    const cloud = account.skin && account.skin.cloud;
+    // Usa a textura publicada no catálogo do Zick (Supabase) quando ela
+    // pertence ao mesmo arquivo e modelo. A URL é pública, então qualquer
+    // jogador com o launcher consegue baixá-la, e a assinatura local continua
+    // sendo feita pelo skin server.
+    const useCloudTexture = !!(
+      cloud && cloud.url
+      && skinPath && textureSha256 && cloud.hash === textureSha256
+      && (cloud.variant === 'slim' ? 'slim' : 'classic') === variant
+    );
+    // Reserva da beta.1: textura pública do MineSkin, assinada pela Mojang.
+    const usePublicTexture = !useCloudTexture && !!(
       mp && mp.value && mp.signature
       && (!skinPath || (textureSha256 && mp.hash === textureSha256))
       && (mp.variant === 'slim' ? 'slim' : 'classic') === variant
@@ -165,7 +174,7 @@ class SkinServer {
       textureHash,
       textureValue: usePublicTexture ? String(mp.value) : null,
       textureSignature: usePublicTexture ? String(mp.signature) : null,
-      textureUrl: usePublicTexture && mp.url ? String(mp.url) : null,
+      textureUrl: useCloudTexture ? String(cloud.url) : null,
       variant
     };
 
@@ -209,6 +218,10 @@ class SkinServer {
   profileObject() {
     const p = this.profile;
     if (!p) return null;
+    if (p.textureUrl) {
+      // Textura do catálogo do Zick: URL pública no Supabase, assinada aqui.
+      return this.signedTextureProfile(p.uuid, p.username, p.textureUrl, p.variant);
+    }
     if (p.textureValue && p.textureSignature) {
       // Textura pública do MineSkin: já vem assinada e pode ser baixada por
       // qualquer cliente, então funciona também quando o servidor repassa a
@@ -252,7 +265,7 @@ class SkinServer {
           implementationName: 'Zick Launcher',
           implementationVersion: '1.0.0'
         },
-        skinDomains: ['127.0.0.1', 'localhost', 'textures.minecraft.net'],
+        skinDomains: ['127.0.0.1', 'localhost', 'textures.minecraft.net', SUPABASE_HOST],
         signaturePublickey: this.keys.publicKey
       });
     }

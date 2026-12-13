@@ -1,7 +1,7 @@
 {
   "name": "zick-launcher",
-  "version": "2.0.0-beta.1",
-  "description": "Zick Launcher - launcher de Minecraft com instâncias, mods, skins e Fabric, Forge, NeoForge e Quilt",
+  "version": "2.0.0-beta.2",
+  "description": "Zick Launcher - launcher de Minecraft com instÃ¢ncias, mods, skins e Fabric, Forge, NeoForge e Quilt",
   "author": "Zick Labs",
   "license": "MIT",
   "homepage": "https://zicklabs.github.io/zick-launcher-site/",

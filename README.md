@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-2.0.0--beta.1-a855f7?style=for-the-badge" alt="Versão 2.0.0-beta.1" />
+  <img src="https://img.shields.io/badge/vers%C3%A3o-2.0.0--beta.2-a855f7?style=for-the-badge" alt="Versão 2.0.0-beta.2" />
   <img src="https://img.shields.io/badge/status-beta-f5ba52?style=for-the-badge" alt="Beta" />
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-93a8a0?style=for-the-badge" alt="Licença MIT" />
 </p>
@@ -30,7 +30,7 @@ Esta é a **primeira pré-release (beta)**. O instalador está disponível apena
 - **Mods, modpacks, resource packs e shaders** — busca no **Modrinth** e no **CurseForge** sem sair do launcher.
 - **Dependências automáticas** — ao instalar um mod, as dependências obrigatórias são baixadas junto, na versão compatível com a sua instância.
 - **Skins com preview 3D** — envie seu PNG, veja o modelo girando em 3D e aplique na conta ativa.
-- **Skin no multiplayer** — em servidores offline com o plugin **SkinsRestorer**, o launcher publica sua skin e gera o comando `/skin url` pronto para colar no chat.
+- **Skin no multiplayer** — conecte o Discord uma vez e aplicar a skin publica automaticamente no catálogo do Zick; os outros jogadores do launcher veem a textura em servidores offline, sem plugin e sem comando.
 - **Mundos e capturas** — veja os saves e as screenshots de cada instância dentro do launcher.
 - **Contas offline** — perfis locais com nick e UUID próprios.
 - **Java automático** — o launcher baixa o Java correto para cada versão e ainda permite escolher um Java personalizado.
@@ -53,7 +53,7 @@ Esta é a **primeira pré-release (beta)**. O instalador está disponível apena
 ## 📦 Instalação
 
 1. Baixe o instalador mais recente na página de [Releases](https://github.com/ZickLabs/zick-launcher/releases).
-2. Execute o `Zick Launcher Setup 2.0.0-beta.1.exe`.
+2. Execute o `Zick Launcher Setup 2.0.0-beta.2.exe`.
 3. Abra o launcher, crie sua conta offline e sua primeira instância.
 4. Clique em **Jogar** — o launcher baixa o Minecraft, as bibliotecas e o Java necessário.
 
@@ -72,15 +72,13 @@ Quem já usava o SamuLauncher **não perde nada**: na primeira abertura, o Zick 
 
 ## 🎨 Skins no multiplayer
 
-Em servidores offline, o servidor não conhece a textura da sua conta e os outros jogadores veem Steve ou Alex. Para a skin aparecer para todo mundo, o servidor precisa do plugin **[SkinsRestorer](https://skinsrestorer.net/)**.
+Em servidores offline, o servidor não conhece a textura da sua conta e os outros jogadores veem Steve ou Alex. O Zick resolve isso com um catálogo próprio, integrado ao launcher:
 
-1. Aplique a skin na aba **Skins**.
-2. No painel **Multiplayer**, clique em **Preparar textura**. O launcher publica o PNG no MineSkin e gera um comando.
-3. Entre no servidor e cole o comando no chat, por exemplo:
-   `/skin url "https://textures.minecraft.net/texture/..." classic`
-4. Use `slim` no final se a skin for do modelo Alex.
+1. Na primeira vez, abra **Skins** e clique em **Conectar Discord**. É só uma vez por instalação.
+2. Aplique a skin na conta offline. O launcher envia o PNG e registra o nome automaticamente.
+3. Quem usa o Zick Launcher vê a skin nos servidores offline, sem plugin e sem comando.
 
-O comando exige o plugin no servidor e a permissão `skinsrestorer.command.set.url`. A textura publicada fica acessível publicamente em `textures.minecraft.net`; o launcher guarda a URL e a assinatura na conta ativa para reutilizar no servidor local de skins.
+O nome de jogador pertence à primeira conta Discord que publicar; outra pessoa não consegue sobrescrever. A textura fica em um bucket público do Supabase e o servidor local de skins assina a URL via authlib-injector. Quem já tinha publicado pelo método antigo (issues do GitHub) continua sendo lido durante a transição.
 
 ## 🔄 Atualizações
 

@@ -44,6 +44,20 @@ function normSkinName(s) {
   return String(s || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
 }
 
+/** Textura publicada no catálogo do Zick (Supabase). */
+function normCloud(c) {
+  if (!c || typeof c !== 'object') return null;
+  const url = typeof c.url === 'string' ? c.url.trim() : '';
+  if (!/^https:\/\//i.test(url)) return null;
+  const hash = typeof c.hash === 'string' ? c.hash.trim().toLowerCase() : '';
+  return {
+    url,
+    hash: /^[0-9a-f]{64}$/.test(hash) ? hash : '',
+    variant: c.variant === 'slim' ? 'slim' : 'classic',
+    at: Number(c.at) || Date.now()
+  };
+}
+
 /** Textura pública preparada no MineSkin (URL + propriedade assinada). */
 function normMultiplayer(m) {
   if (!m || typeof m !== 'object') return null;
@@ -70,6 +84,8 @@ function normAccountSkin(skin) {
   };
   const mp = normMultiplayer(skin.multiplayer);
   if (mp) out.multiplayer = mp;
+  const cloud = normCloud(skin.cloud);
+  if (cloud) out.cloud = cloud;
   return out;
 }
 
@@ -107,6 +123,12 @@ class AccountStore {
             variant: a.skin.multiplayer.variant === 'slim' ? 'slim' : 'classic',
             uuid: a.skin.multiplayer.uuid || '',
             at: a.skin.multiplayer.at || 0
+          } : null,
+          cloud: a.skin.cloud ? {
+            url: a.skin.cloud.url,
+            hash: a.skin.cloud.hash || '',
+            variant: a.skin.cloud.variant === 'slim' ? 'slim' : 'classic',
+            at: a.skin.cloud.at || 0
           } : null
         } : null
       })),
@@ -166,10 +188,24 @@ class AccountStore {
     const same = !!acc.skin && normSkinName(acc.skin.name) === normSkinName(name)
       && (acc.skin.variant === 'slim' ? 'slim' : 'classic') === model;
     const multiplayer = same ? normMultiplayer(acc.skin.multiplayer) : null;
+    const cloud = same ? normCloud(acc.skin.cloud) : null;
     acc.skin = { name, variant: model };
     if (multiplayer) acc.skin.multiplayer = multiplayer;
+    if (cloud) acc.skin.cloud = cloud;
     await this.save(d);
     return true;
+  }
+
+  /** Guarda a textura publicada no catálogo do Zick. */
+  async setSkinCloud(cloud) {
+    const c = normCloud(cloud);
+    if (!c) throw new Error('Textura publicada inválida.');
+    const d = await this.load();
+    const acc = d.accounts.find(a => a.id === d.activeId) || d.accounts[0];
+    if (!acc || !acc.skin || !acc.skin.name) throw new Error('Nenhuma skin ativa');
+    acc.skin.cloud = c;
+    await this.save(d);
+    return c;
   }
 
   /** Guarda a textura pública (MineSkin) associada à skin ativa. */
@@ -210,7 +246,8 @@ class AccountStore {
       skin: acc.skin && acc.skin.name ? {
         name: acc.skin.name,
         variant: acc.skin.variant === 'slim' ? 'slim' : 'classic',
-        multiplayer: normMultiplayer(acc.skin.multiplayer)
+        multiplayer: normMultiplayer(acc.skin.multiplayer),
+        cloud: normCloud(acc.skin.cloud)
       } : null
     };
   }
