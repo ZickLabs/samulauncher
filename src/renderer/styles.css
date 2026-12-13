@@ -179,9 +179,8 @@ a:hover { text-decoration: underline; }
   gap: 20px;
   height: var(--titlebar-h);
   padding: 0 0 0 18px;
-  background: rgba(8, 6, 13, 0.86);
+  background: rgba(8, 6, 13, 0.94);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(18px);
   -webkit-app-region: drag;
   position: relative;
   z-index: 40;
@@ -372,9 +371,8 @@ a:hover { text-decoration: underline; }
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: rgba(9, 7, 14, 0.72);
+  background: rgba(9, 7, 14, 0.9);
   border-right: 1px solid var(--line);
-  backdrop-filter: blur(16px);
   position: relative;
   z-index: 30;
 }
@@ -413,7 +411,7 @@ a:hover { text-decoration: underline; }
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .mini-add:hover { color: var(--text); border-color: var(--line-strong); background: rgba(var(--accent-rgb), 0.12); }
 
@@ -544,7 +542,7 @@ a:hover { text-decoration: underline; }
   color: var(--muted);
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .side-new:hover { color: var(--text); border-color: rgba(var(--accent-rgb), 0.4); background: rgba(var(--accent-rgb), 0.06); }
 .side-new-plus { font-size: 15px; line-height: 1; color: var(--accent-2); }
@@ -667,7 +665,7 @@ a:hover { text-decoration: underline; }
   background: rgba(255, 255, 255, 0.03);
   color: var(--muted);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
   flex-shrink: 0;
 }
 .icon-btn:hover { color: var(--text); border-color: var(--line-strong); background: rgba(255, 255, 255, 0.06); }
@@ -926,7 +924,7 @@ a:hover { text-decoration: underline; }
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .segmented button:hover { color: var(--text-soft); }
 .segmented button.active {
@@ -1060,8 +1058,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   display: grid;
   place-items: center;
   padding: 30px;
-  background: rgba(3, 2, 6, 0.68);
-  backdrop-filter: blur(8px);
+  background: rgba(3, 2, 6, 0.78);
   opacity: 0;
   transition: opacity 0.18s;
 }
@@ -1171,8 +1168,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   padding: 13px 16px;
   border-radius: 14px;
   border: 1px solid rgba(var(--accent-rgb), 0.22);
-  background: rgba(16, 12, 25, 0.94);
-  backdrop-filter: blur(14px);
+  background: rgba(16, 12, 25, 0.97);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(var(--accent-rgb), 0.06);
   animation: gpIn 0.25s var(--ease);
 }
@@ -1216,7 +1212,6 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   transform: translateY(-6px) scale(0.98);
   pointer-events: none;
   transition: opacity 0.15s, transform 0.18s var(--ease);
-  backdrop-filter: blur(18px);
 }
 .account-menu.open { opacity: 1; transform: none; pointer-events: auto; }
 
@@ -1347,8 +1342,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   padding: 18px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(8, 6, 13, 0.55);
-  backdrop-filter: blur(14px);
+  background: rgba(8, 6, 13, 0.72);
   min-width: 0;
 }
 .hero-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
@@ -1418,7 +1412,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
 .quick-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
 .quick-copy b { font-size: 12.5px; font-weight: 600; color: var(--text-soft); }
 .quick-copy small { font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.quick-arrow { margin-left: auto; color: var(--dim); opacity: 0; transform: translateX(-4px); transition: all 0.18s; }
+.quick-arrow { margin-left: auto; color: var(--dim); opacity: 0; transform: translateX(-4px); transition: opacity 0.18s, transform 0.18s; }
 .quick-card:hover .quick-arrow { opacity: 1; transform: none; }
 
 .home-columns {
@@ -1585,7 +1579,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: all 0.18s;
+  transition: color 0.18s, background-color 0.18s, border-color 0.18s;
 }
 .new-instance-card:hover { border-color: rgba(var(--accent-rgb), 0.45); background: rgba(var(--accent-rgb), 0.05); color: var(--text); }
 .new-instance-plus {
@@ -1613,7 +1607,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
-  transition: all 0.12s;
+  transition: border-color 0.12s, box-shadow 0.12s;
   overflow: hidden;
 }
 .icon-option img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
@@ -2033,7 +2027,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   background: rgba(255, 255, 255, 0.02);
   padding: 6px;
   cursor: pointer;
-  transition: all 0.14s;
+  transition: border-color 0.14s, background-color 0.14s, box-shadow 0.14s;
   overflow: hidden;
 }
 .skin-tile:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.04); }
@@ -2082,7 +2076,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   background: rgba(var(--accent-rgb), 0.04);
   color: var(--muted);
   cursor: pointer;
-  transition: all 0.16s;
+  transition: color 0.16s, background-color 0.16s, border-color 0.16s;
   text-align: center;
 }
 .upload-zone:hover { border-color: rgba(var(--accent-rgb), 0.55); background: rgba(var(--accent-rgb), 0.08); color: var(--text-soft); }
@@ -2217,7 +2211,7 @@ input[type='checkbox'] { accent-color: var(--accent-strong); }
   font-size: 9.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.13s;
+  transition: color 0.13s, background-color 0.13s, border-color 0.13s;
 }
 .theme-option:hover { border-color: var(--line-strong); color: var(--text-soft); }
 .theme-option.active { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.08); color: var(--text); }

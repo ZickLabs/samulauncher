@@ -373,6 +373,9 @@
     // mostrava as costas da skin e parecia que o modelo estava quebrado.
     const DEFAULT_YAW = Math.PI - 0.26;
     const DEFAULT_PITCH = -0.04;
+    // O giro é lento (0.4 rad/s): 24 fps já parecem contínuos e no modo de
+    // desempenho alto cortam o raster por software de 60 para 24 quadros/s.
+    const AUTO_FRAME_MS = 1000 / 24;
     const state = {
       yaw: DEFAULT_YAW,
       pitch: DEFAULT_PITCH,
@@ -386,11 +389,11 @@
       skin: null,
       disposed: false,
       visible: true,
+      focused: typeof document.hasFocus === 'function' ? document.hasFocus() : true,
       dirty: true,
-      raf: null,
+      raf: 0,
       lastTime: 0,
       lastDraw: 0,
-      dpr: 0,
       superCanvas: null,
       superFb: null
     };
@@ -406,7 +409,6 @@
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
-        state.dpr = dpr;
         state.fb = null;
         state.superFb = null;
         state.superCanvas = null;
@@ -467,37 +469,62 @@
       state.dirty = false;
     }
 
-    function startLoop() {
-      if (state.disposed || state.raf) return;
-      state.lastTime = 0;
-      state.raf = requestAnimationFrame(loop);
+    // Um quadro sob demanda: sem giro e sem interação o renderer fica parado.
+    function requestFrame() {
+      if (state.disposed || !state.visible) return;
+      state.dirty = true;
+      if (!state.raf) state.raf = requestAnimationFrame(loop);
+    }
+
+    function autoActive() {
+      if (!state.focused && typeof document.hasFocus === 'function') state.focused = document.hasFocus();
+      return state.auto && !state.dragging && state.focused && state.visible && !state.disposed;
     }
 
     function loop(now) {
-      if (state.disposed) return;
-      // Fora da tela (aba/modal fechado) não há motivo para manter o RAF
-      // girando; o IntersectionObserver religa quando voltar a aparecer.
-      if (!state.visible) { state.raf = null; return; }
+      state.raf = 0;
+      if (state.disposed || !state.visible) return;
+      const lowPerf = document.documentElement.dataset.perf === 'low';
+      const auto = autoActive();
       const dt = state.lastTime ? Math.min(0.05, (now - state.lastTime) / 1000) : 0;
       state.lastTime = now;
-      if (state.auto && !state.dragging) {
+      if (auto) {
         state.yaw += state.rotateSpeed * dt;
         state.dirty = true;
+        const gap = lowPerf ? Math.max(AUTO_FRAME_MS, 32) : AUTO_FRAME_MS;
+        if (!state.lastDraw || now - state.lastDraw >= gap) {
+          draw();
+          state.lastDraw = now;
+        }
+        state.raf = requestAnimationFrame(loop);
+        return;
       }
-      // Em PCs fracos, redesenha no máximo ~30 fps (o giro continua suave).
-      const lowPerf = document.documentElement.dataset.perf === 'low';
-      if (state.dirty && (!lowPerf || !state.lastDraw || now - state.lastDraw >= 32)) {
+      if (state.dirty) {
+        // Quadro sob demanda (arraste, pose, resize): desenha o quanto o RAF
+        // permitir; o limite de 24 fps vale só para o giro automático.
         draw();
         state.lastDraw = now;
       }
-      state.raf = requestAnimationFrame(loop);
+      state.lastTime = 0; // a próxima sequência recomeça com dt 0
     }
+
+    function onFocus() {
+      state.focused = true;
+      if (state.auto) requestFrame();
+    }
+    function onBlur() {
+      // Janela em segundo plano: o giro para de desenhar e volta quando o
+      // launcher recebe foco de novo.
+      state.focused = false;
+    }
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
 
     async function setSkin(src, variant) {
       if (!src) {
         state.model = null;
         state.skin = null;
-        state.dirty = true;
+        requestFrame();
         return false;
       }
       try {
@@ -506,19 +533,19 @@
         const slim = variant === 'slim' ? true : variant === 'classic' ? false : skin.slim;
         state.skin = { data: skin.data, slim };
         state.model = buildModel(slim);
-        state.dirty = true;
+        requestFrame();
         return true;
       } catch (_) {
         state.model = null;
         state.skin = null;
-        state.dirty = true;
+        requestFrame();
         return false;
       }
     }
 
     function setAutoRotate(v) {
       state.auto = !!v;
-      if (!state.auto) state.dirty = true;
+      requestFrame();
     }
     function getAutoRotate() { return state.auto; }
     function setAutoRotateSpeed(v) { state.rotateSpeed = Number(v) || 0.5; }
@@ -526,13 +553,13 @@
       state.yaw = DEFAULT_YAW;
       state.pitch = DEFAULT_PITCH;
       state.zoom = opts.zoom || 1;
-      state.dirty = true;
+      requestFrame();
     }
     function setPose(yaw, pitch, zoom) {
       if (typeof yaw === 'number') state.yaw = yaw;
       if (typeof pitch === 'number') state.pitch = clamp(pitch, -1.2, 1.2);
       if (typeof zoom === 'number') state.zoom = clamp(zoom, 0.6, 1.8);
-      state.dirty = true;
+      requestFrame();
     }
     function getSlim() { return !!(state.model && state.model.slim); }
 
@@ -552,19 +579,19 @@
       state.lastY = e.clientY;
       state.yaw += dx * 0.01;
       state.pitch = clamp(state.pitch + dy * 0.01, -1.2, 1.2);
-      state.dirty = true;
+      requestFrame();
     }
     function onUp(e) {
       if (!state.dragging) return;
       state.dragging = false;
-      state.dirty = true; // redesenha em alta qualidade ao soltar
+      requestFrame(); // redesenha em alta qualidade ao soltar
       canvas.classList.remove('dragging');
       try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
     }
     function onWheel(e) {
       e.preventDefault();
       state.zoom = clamp(state.zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.6, 1.8);
-      state.dirty = true;
+      requestFrame();
     }
     function onDblClick() { resetView(); }
 
@@ -578,21 +605,22 @@
       canvas.addEventListener('dblclick', onDblClick);
     }
 
-    const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => { state.dirty = true; }) : null;
+    const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => { requestFrame(); }) : null;
     if (ro) ro.observe(canvas);
 
     const io = (typeof IntersectionObserver !== 'undefined') ? new IntersectionObserver((entries) => {
-      state.visible = !!(entries[0] && entries[0].isIntersecting);
-      if (state.visible) {
-        state.dirty = true;
-        startLoop();
-      }
+      const visible = !!(entries[0] && entries[0].isIntersecting);
+      if (visible === state.visible) return;
+      state.visible = visible;
+      // Fora da tela o quadro é descartado; ao voltar, um quadro novo e o
+      // giro (se ligado) são retomados.
+      if (visible) requestFrame();
     }, { root: null, threshold: 0 }) : null;
     if (io) io.observe(canvas);
 
     if (opts.skin) setSkin(opts.skin);
 
-    startLoop();
+    requestFrame();
 
     return {
       setSkin,
@@ -601,12 +629,14 @@
       setAutoRotateSpeed,
       resetView,
       setPose,
-      resize: () => { state.dirty = true; resize(); },
+      resize: () => { requestFrame(); resize(); },
       getSlim,
-      draw: () => { state.dirty = true; },
+      draw: () => { requestFrame(); },
       destroy() {
         state.disposed = true;
         if (state.raf) cancelAnimationFrame(state.raf);
+        window.removeEventListener('focus', onFocus);
+        window.removeEventListener('blur', onBlur);
         if (ro) ro.disconnect();
         if (io) io.disconnect();
         if (interactive) {

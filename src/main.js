@@ -179,6 +179,89 @@ function loadCustomRoot() {
 }
 const ROOT = () => customRoot || defaultRoot();
 
+// ---- caches de dados lentos (varredura de disco e Java) ----
+// storage:info e java:list custavam ~1,4 s e ~1,7 s e a página de Configurações
+// esperava os dois a cada visita. O resultado é estável por minutos; cache de
+// 60 s + aquecimento em segundo plano deixam a navegação instantânea.
+const SLOW_CACHE_MS = 60 * 1000;
+let storageCache = { root: '', at: 0, value: null };
+let storageInFlight = null;
+let javaListCache = { at: 0, value: null };
+let javaInFlight = null;
+function invalidateSlowCaches() {
+  storageCache = { root: '', at: 0, value: null };
+  javaListCache = { at: 0, value: null };
+}
+async function storageInfo(force = false) {
+  const root = ROOT();
+  const cached = storageCache.value && storageCache.root === root;
+  if (!force && cached && Date.now() - storageCache.at < SLOW_CACHE_MS) return storageCache.value;
+  // Já existe valor (mesmo vencido): devolve na hora e revalida em segundo
+  // plano. A página de Configurações nunca espera a varredura de disco.
+  if (!force && cached) {
+    if (!storageInFlight) refreshStorage(root).catch(() => {});
+    return storageCache.value;
+  }
+  return refreshStorage(root);
+}
+async function refreshStorage(root) {
+  if (storageInFlight) return storageInFlight;
+  storageInFlight = (async () => {
+    const names = ['versions', 'libraries', 'assets', 'runtime', 'instances', 'game'];
+    const found = await Promise.all(names.map(async (name) => {
+      const dir = path.join(root, name);
+      if (!isDirectory(dir)) return null;
+      return { name, ...(await folderSize(dir)) };
+    }));
+    const items = found.filter(Boolean);
+    const value = { root, items, total: items.reduce((sum, item) => sum + item.bytes, 0) };
+    storageCache = { root, at: Date.now(), value };
+    return value;
+  })();
+  try {
+    return await storageInFlight;
+  } finally {
+    storageInFlight = null;
+  }
+}
+async function javaList(force = false) {
+  const cached = !!javaListCache.value;
+  if (!force && cached && Date.now() - javaListCache.at < SLOW_CACHE_MS) return javaListCache.value;
+  if (!force && cached) {
+    if (!javaInFlight) refreshJavaList().catch(() => {});
+    return javaListCache.value;
+  }
+  return refreshJavaList();
+}
+async function refreshJavaList() {
+  if (javaInFlight) return javaInFlight;
+  javaInFlight = (async () => {
+    const status = await S.java.status();
+    const settings = normalizeSettings(readSettings());
+    let custom = null;
+    if (settings.javaPath && fs.existsSync(settings.javaPath)) {
+      try {
+        custom = { path: settings.javaPath, major: await S.java.detectMajor(settings.javaPath) };
+      } catch {
+        custom = { path: settings.javaPath, major: null };
+      }
+    }
+    const value = { ...status, custom };
+    javaListCache = { at: Date.now(), value };
+    return value;
+  })();
+  try {
+    return await javaInFlight;
+  } finally {
+    javaInFlight = null;
+  }
+}
+function warmSlowCaches() {
+  if (!S || (S.launcher && S.launcher.getState().running)) return;
+  storageInfo().catch(() => {});
+  javaList().catch(() => {});
+}
+
 // ---- serviços (recriados quando a pasta de instalação muda) ----
 let S = null;
 function sendToRenderer(channel, payload) {
@@ -190,13 +273,30 @@ function sendProgress(payload) {
   }
   sendToRenderer('zick:progress', payload);
 }
+// O jogo despeja centenas de linhas por segundo. Cada linha virava um IPC e
+// um insertAdjacentHTML no renderer; agrupar em lotes de ~120 ms corta o custo
+// sem mudar o console (o histórico continua completo e na ordem).
+const logHistory = [];
+const logQueue = [];
+let logFlushTimer = null;
+function flushLogs() {
+  if (logFlushTimer) { clearTimeout(logFlushTimer); logFlushTimer = null; }
+  if (!logQueue.length) return;
+  const batch = logQueue.splice(0, logQueue.length);
+  sendToRenderer('zick:log', batch);
+}
 function sendLog(line) {
   const text = String(line == null ? '' : line);
-  logHistory.push({ at: Date.now(), line: text });
+  const entry = { at: Date.now(), line: text };
+  logHistory.push(entry);
   if (logHistory.length > 3000) logHistory.splice(0, logHistory.length - 3000);
-  sendToRenderer('zick:log', text);
+  logQueue.push(entry);
+  if (logQueue.length >= 500) { flushLogs(); return; }
+  if (!logFlushTimer) {
+    logFlushTimer = setTimeout(flushLogs, 120);
+    if (logFlushTimer.unref) logFlushTimer.unref();
+  }
 }
-const logHistory = [];
 
 // ---- notícias (GitHub Releases) ----
 let newsCache = { at: 0, items: [], error: '', repo: '' };
@@ -295,6 +395,7 @@ function safeRelative(base, rel) {
 const INSTANCE_SUBDIRS = new Set(['', 'mods', 'resourcepacks', 'shaderpacks', 'saves', 'screenshots', 'logs', 'config', 'crash-reports', 'saves/backups']);
 function buildServices() {
   if (S && S.skinServer) { try { S.skinServer.stop(); } catch { /* ignora */ } }
+  invalidateSlowCaches();
   const root = ROOT();
   fs.mkdirSync(root, { recursive: true });
   const versions = new VersionManager(root);
@@ -368,7 +469,12 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'))
     .then(() => bootLog('index.html carregado'))
     .catch(e => bootLog('ERRO loadFile: ' + e.message));
-  win.once('ready-to-show', () => { if (win && !win.isDestroyed()) win.show(); });
+  win.once('ready-to-show', () => {
+    if (win && !win.isDestroyed()) win.show();
+    // A janela já pintou: os dados lentos de Configurações (varredura de disco
+    // e Java) chegam antes de o usuário abrir a página.
+    setTimeout(warmSlowCaches, 1500).unref?.();
+  });
   const sendMax = () => { try { sendToRenderer('zick:window-maximized', win.isMaximized()); } catch { /* ignora */ } };
   win.on('maximize', sendMax);
   win.on('unmaximize', sendMax);
@@ -896,6 +1002,7 @@ app.whenReady().then(() => {
     fs.mkdirSync(defaultRoot(), { recursive: true });
     fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
     customRoot = nextCustom;
+    if (next.javaPath !== beforeSettings.javaPath) javaListCache = { at: 0, value: null };
     if (ROOT() !== before) buildServices(); // nova pasta: recria os serviços na hora, sem reiniciar
     if (next.autoLaunch !== beforeSettings.autoLaunch) {
       try { applyAutoLaunch(next.autoLaunch); } catch (err) { bootLog('[autoLaunch] ' + ((err && err.message) || err)); }
@@ -1140,19 +1247,7 @@ app.whenReady().then(() => {
   wire('mods:toggle', (input) => S.mods.setEnabled(input || {}));
 
   // ---- Java personalizado ----
-  wire('java:list', async () => {
-    const status = await S.java.status();
-    const settings = normalizeSettings(readSettings());
-    let custom = null;
-    if (settings.javaPath && fs.existsSync(settings.javaPath)) {
-      try {
-        custom = { path: settings.javaPath, major: await S.java.detectMajor(settings.javaPath) };
-      } catch {
-        custom = { path: settings.javaPath, major: null };
-      }
-    }
-    return { ...status, custom };
-  });
+  wire('java:list', () => javaList());
   wire('java:pick', async () => {
     const r = await dialog.showOpenDialog(win, {
       title: 'Escolha o java.exe que o Zick Launcher deve usar',
@@ -1178,20 +1273,7 @@ app.whenReady().then(() => {
   wire('news:list', ({ force } = {}) => fetchNews(!!force));
 
   // ---- armazenamento ----
-  wire('storage:info', async () => {
-    const root = ROOT();
-    const names = ['versions', 'libraries', 'assets', 'runtime', 'instances', 'game'];
-    const items = [];
-    let total = 0;
-    for (const name of names) {
-      const dir = path.join(root, name);
-      if (!isDirectory(dir)) continue;
-      const size = await folderSize(dir);
-      items.push({ name, ...size });
-      total += size.bytes;
-    }
-    return { root, items, total };
-  });
+  wire('storage:info', () => storageInfo());
 
   // ---- links externos ----
   wire('app:openUrl', async ({ url } = {}) => {

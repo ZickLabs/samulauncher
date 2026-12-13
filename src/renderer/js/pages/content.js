@@ -25,6 +25,7 @@
     loading: false,
     error: '',
     requestId: 0,
+    searchedKey: '',
     installed: null
   };
   const jobs = new Map();
@@ -203,6 +204,10 @@
     catch { state.installed = null; }
   }
 
+  function searchKey() {
+    return [state.instanceId, state.source, state.type, state.sort, state.query.trim().toLowerCase()].join('|');
+  }
+
   async function runSearch(reset = true) {
     if (reset) { state.page = 0; state.results = []; state.error = ''; }
     const requestId = ++state.requestId;
@@ -223,6 +228,7 @@
       state.total = Number(result.total) || 0;
       state.hasMore = !!result.hasMore;
       state.error = '';
+      state.searchedKey = searchKey();
       if (!canInstall(state.type)) state.error = '';
       await loadInstalled();
     } catch (err) {
@@ -311,6 +317,13 @@
           </div>
           ${sideHtml()}
         </div>`;
+      // Reabrir a aba com a mesma instância/filtro não refaz a busca na rede:
+      // mostra o resultado guardado e só atualiza o que está instalado.
+      if (state.searchedKey === searchKey()) {
+        await loadInstalled();
+        updateResultsDom();
+        return;
+      }
       await runSearch(true);
     },
     onJob(job) {

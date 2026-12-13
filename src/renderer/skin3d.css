@@ -46,8 +46,6 @@
   background: rgba(40, 90, 160, 0.42);
   border: 1px solid rgba(120,180,255,0.28);
   border-radius: 6px;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   pointer-events: none;
 }
 .skin-3d-hint {
@@ -63,8 +61,6 @@
   background: rgba(10, 16, 24, 0.72);
   border: 1px solid rgba(255,255,255,0.06);
   border-radius: 8px;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   opacity: 0;
   transform: translateY(4px);
   transition: opacity 160ms ease, transform 160ms ease;
@@ -93,8 +89,6 @@
   position: absolute;
   inset: 0;
   background: rgba(4, 8, 14, 0.72);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
 }
 .skin3d-dialog {
   position: relative;
@@ -190,7 +184,6 @@
   background: rgba(10,16,24,0.8);
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: 10px;
-  backdrop-filter: blur(4px);
 }
 .skin3d-footer {
   margin-top: 12px;
@@ -226,7 +219,7 @@
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(circle, rgba(100,155,215,0.20), rgba(100,155,215,0.05) 55%, transparent 72%);
-  filter: blur(8px);
+  
   pointer-events: none;
 }
 .skin3d-dialog-body canvas { position: relative; z-index: 1; }

@@ -10,6 +10,10 @@
   let autoScroll = true;
   let filter = '';
 
+  // O DOM do console não precisa carregar o histórico inteiro: as 2.000 linhas
+  // mais recentes bastam para acompanhar, e copiar/filtrar usa o array completo.
+  const DOM_MAX_LINES = 2000;
+
   function lineClass(text) {
     const value = String(text || '');
     if (/\b(error|exception|erro|falha|failed|crash)\b/i.test(value)) return 'error';
@@ -18,9 +22,11 @@
     return '';
   }
 
+  // Formatação manual: toLocaleTimeString com options custa ~0,16 ms por linha
+  // e o histórico chega a 4.000; aqui o mesmo HH:MM:SS sai ~17x mais rápido.
   function timeLabel(at) {
     const d = at ? new Date(at) : new Date();
-    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
   }
 
   function matches(line) {
@@ -38,7 +44,8 @@
     if (!list.length) {
       return `<div class="console-empty">${icon('terminal', 28)}<div style="margin-top:8px">${filter ? 'Nenhuma linha corresponde ao filtro.' : 'O console está vazio. Inicie o jogo para ver os logs ao vivo.'}</div></div>`;
     }
-    return list.map(lineHtml).join('');
+    const visible = list.length > DOM_MAX_LINES ? list.slice(-DOM_MAX_LINES) : list;
+    return visible.map(lineHtml).join('');
   }
 
   function statusHtml() {
@@ -98,19 +105,36 @@
     destroy() { /* mantém o histórico no módulo */ }
   });
 
-  function append(line, at) {
-    const entry = { at: at || Date.now(), line: String(line == null ? '' : line) };
-    logs.push(entry);
+  function pruneDom(out) {
+    while (out.childElementCount > DOM_MAX_LINES) {
+      const first = out.firstElementChild;
+      if (!first || first.classList.contains('console-empty')) break;
+      out.removeChild(first);
+    }
+  }
+
+  function appendMany(entries) {
+    if (!entries || !entries.length) return;
+    const clean = entries.map(e => ({
+      at: (e && e.at) || Date.now(),
+      line: String(e && e.line != null ? e.line : e == null ? '' : e)
+    }));
+    for (const entry of clean) logs.push(entry);
     if (logs.length > 4000) logs.splice(0, logs.length - 4000);
     if (Z.state.page !== 'console') return;
     const out = document.querySelector('#console-output');
     if (!out) return;
     const empty = out.querySelector('.console-empty');
     if (empty) out.innerHTML = '';
-    if (!matches(entry.line)) return;
     const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 80;
-    out.insertAdjacentHTML('beforeend', lineHtml(entry));
+    const html = clean.filter(e => matches(e.line)).map(e => lineHtml(e)).join('');
+    if (html) out.insertAdjacentHTML('beforeend', html);
+    pruneDom(out);
     if (autoScroll || atBottom) out.scrollTop = out.scrollHeight;
+  }
+
+  function append(line, at) {
+    appendMany([{ at: at || Date.now(), line: String(line == null ? '' : line) }]);
   }
 
   Z.action('console-copy', async () => {
@@ -163,5 +187,6 @@
 
   Z.pages.console = Z.pages.console || {};
   Z.pages.console.append = append;
+  Z.pages.console.appendMany = appendMany;
   Z.pages.console.setGameState = updateStatus;
 })();

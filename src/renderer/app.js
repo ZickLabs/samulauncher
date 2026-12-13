@@ -94,11 +94,18 @@
   function wireEvents() {
     api.onProgress((payload) => Z.setProgress(payload));
 
-    api.onLog((line) => {
-      state.logs.push({ at: Date.now(), line: String(line == null ? '' : line) });
+    api.onLog((payload) => {
+      const items = Array.isArray(payload)
+        ? payload
+        : [{ at: Date.now(), line: String(payload == null ? '' : payload) }];
+      if (!items.length) return;
+      for (const item of items) state.logs.push(item);
       if (state.logs.length > 3000) state.logs.splice(0, state.logs.length - 3000);
-      if (state.page === 'console' && Z.pages.console && Z.pages.console.append) {
-        Z.pages.console.append(line, Date.now());
+      if (state.page === 'console' && Z.pages.console) {
+        if (Z.pages.console.appendMany) Z.pages.console.appendMany(items);
+        else if (Z.pages.console.append) {
+          for (const item of items) Z.pages.console.append(item.line, item.at);
+        }
       }
     });
 
