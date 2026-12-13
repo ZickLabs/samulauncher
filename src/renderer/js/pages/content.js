@@ -84,6 +84,15 @@
     </div>`;
   }
 
+  function filterNoteHtml() {
+    const inst = currentInstance();
+    if (!inst) return '';
+    const label = typeLabel(state.type).toLowerCase();
+    const version = inst.baseGame || 'qualquer versão';
+    const loader = inst.loader ? ` · ${Z.loaderLabel(inst.loader)}` : '';
+    return `<div class="content-filter-note">${icon('filter', 13)}<span>Mostrando apenas <b>${esc(label)}</b> compatíveis com <b>${esc(version + loader)}</b>.</span></div>`;
+  }
+
   function instanceSideHtml() {
     const inst = currentInstance();
     if (!inst) {
@@ -194,6 +203,8 @@
     }
     const side = document.querySelector('.content-side');
     if (side) side.outerHTML = sideHtml();
+    const note = document.querySelector('.content-filter-note');
+    if (note) note.outerHTML = filterNoteHtml();
     const jobsBox = document.querySelector('#content-jobs');
     if (jobsBox) jobsBox.innerHTML = jobsHtml();
   }
@@ -306,7 +317,7 @@
           ? Z.state.activeInstanceId
           : Z.state.instances[0].id);
       if (!mounted) mounted = true;
-      host.innerHTML = toolbarHtml() +
+      host.innerHTML = toolbarHtml() + filterNoteHtml() +
         `<div class="content-layout">
           <div>
             <div class="row-between mb-0" style="margin-bottom:10px">
@@ -332,6 +343,11 @@
         const box = document.querySelector('#content-jobs');
         if (box) box.innerHTML = jobsHtml();
         if (job.status === 'done') loadInstalled().then(updateResultsDom);
+      }
+      // A pasta da instância mudou: derruba o retrato guardado pela aba de detalhes.
+      if (job.instanceId && (job.status === 'done' || job.status === 'error' || job.status === 'canceled')
+        && typeof Z.invalidateInstanceContent === 'function') {
+        Z.invalidateInstanceContent(job.instanceId);
       }
     }
   });

@@ -66,6 +66,45 @@ function loaderFamily(value) {
   return '';
 }
 
+const MOD_LOADERS = new Set(['forge', 'neoforge', 'fabric', 'quilt']);
+const CF_LOADER_LABEL = { forge: 'Forge', neoforge: 'NeoForge', fabric: 'Fabric', quilt: 'Quilt' };
+
+/** Versão e loader efetivos da instância, incluindo instâncias antigas sem baseGame. */
+function instanceContext(inst) {
+  if (!inst) return { gameVersion: null, loader: '' };
+  let gameVersion = String(inst.baseGame || '').trim();
+  if (!gameVersion) {
+    const match = String(inst.versionId || '').match(/^(\d+(?:\.\d+){1,3})/);
+    gameVersion = match ? match[1] : '';
+  }
+  let loader = String(inst.loader || '').toLowerCase();
+  if (!MOD_LOADERS.has(loader)) {
+    loader = loaderFamily(inst.versionId) || loaderFamily(String(inst.versionId || '').replace(/^\d+(?:\.\d+){1,3}-/, ''));
+  }
+  return { gameVersion: gameVersion || null, loader: MOD_LOADERS.has(loader) ? loader : '' };
+}
+
+/** A versão fixada pela dependência só serve se for da versão e do loader da instância. */
+function modrinthVersionMatches(data, ctx) {
+  if (!data) return false;
+  const versions = Array.isArray(data.game_versions) ? data.game_versions.map(String) : [];
+  if (ctx.gameVersion && versions.length && !versions.includes(String(ctx.gameVersion))) return false;
+  const loaders = Array.isArray(data.loaders) ? data.loaders.map(v => String(v).toLowerCase()) : [];
+  if (ctx.loader && loaders.length && !loaders.includes(ctx.loader)) return false;
+  return true;
+}
+
+function cfFileMatches(file, ctx) {
+  if (!file) return false;
+  const versions = Array.isArray(file.gameVersions) ? file.gameVersions.map(String) : [];
+  if (ctx.gameVersion && versions.length && !versions.includes(String(ctx.gameVersion))) return false;
+  const wanted = CF_LOADER_LABEL[ctx.loader];
+  if (wanted && versions.length) {
+    return versions.some(v => v.toLowerCase() === wanted.toLowerCase());
+  }
+  return true;
+}
+
 function versionNumberFromFile(fileName) {
   return String(fileName || '').replace(/\.(jar|zip|mrpack)$/i, '');
 }
@@ -247,10 +286,11 @@ class ModsService {
 
   async _filters(instanceId) {
     const inst = instanceId ? await this.instances.get(instanceId) : null;
+    const ctx = instanceContext(inst);
     return {
       instance: inst,
-      gameVersion: inst ? inst.baseGame : null,
-      loader: inst ? inst.loader : null
+      gameVersion: ctx.gameVersion,
+      loader: ctx.loader
     };
   }
 
@@ -432,7 +472,8 @@ class ModsService {
   async _resolveModrinthDependency(dep, ctx) {
     let data = null;
     if (dep.versionId) {
-      data = await requestJson(`${MODRINTH}/version/${encodeURIComponent(dep.versionId)}`).catch(() => null);
+      const pinned = await requestJson(`${MODRINTH}/version/${encodeURIComponent(dep.versionId)}`).catch(() => null);
+      if (modrinthVersionMatches(pinned, ctx)) data = pinned;
     }
     if (!data && dep.projectId) {
       const params = new URLSearchParams();
@@ -441,7 +482,7 @@ class ModsService {
       const list = await requestJson(`${MODRINTH}/project/${encodeURIComponent(dep.projectId)}/version?${params.toString()}`).catch(() => []);
       const versions = Array.isArray(list) ? list.slice() : [];
       versions.sort((a, b) => String(b && b.date_published).localeCompare(String(a && a.date_published)));
-      data = versions[0] || null;
+      data = versions.find(v => modrinthVersionMatches(v, ctx)) || null;
     }
     if (!data || !data.id) return null;
     const meta = publicModrinthVersion(data, dep.projectId || data.project_id, 'mod');
@@ -449,7 +490,8 @@ class ModsService {
     return {
       ...meta,
       projectId: String(meta.projectId || dep.projectId || ''),
-      fileName: safeFileName(dep.fileName || meta.fileName, '.jar')
+      // O nome do arquivo resolve a versão de verdade; o nome declarado pode ser de outra build.
+      fileName: safeFileName(meta.fileName, '.jar')
     };
   }
 
@@ -457,7 +499,8 @@ class ModsService {
     let file = null;
     if (dep.versionId) {
       const data = await requestJson(`${CF}/mods/${encodeURIComponent(dep.projectId)}/files/${encodeURIComponent(dep.versionId)}`).catch(() => null);
-      file = data && data.data;
+      const pinned = data && data.data;
+      if (cfFileMatches(pinned, ctx)) file = pinned;
     }
     if (!file && dep.projectId) {
       const params = new URLSearchParams();
@@ -468,7 +511,7 @@ class ModsService {
       const data = await requestJson(`${CF}/mods/${encodeURIComponent(dep.projectId)}/files?${params.toString()}`).catch(() => null);
       const files = ((data && data.data) || []).slice();
       files.sort((a, b) => String(b && b.fileDate).localeCompare(String(a && a.fileDate)));
-      file = files[0] || null;
+      file = files.find(f => cfFileMatches(f, ctx)) || null;
     }
     if (!file || !file.downloadUrl) return null;
     const meta = publicCfVersion(file, dep.projectId, 'mod');
@@ -487,7 +530,7 @@ class ModsService {
   async _collectDependencies(spec) {
     if (spec.type !== 'mod' || !Array.isArray(spec.deps) || spec.deps.length === 0) return [];
     const instance = spec.instance;
-    const ctx = { gameVersion: instance.baseGame, loader: instance.loader };
+    const ctx = instanceContext(instance);
     const seenProjects = new Set([String(spec.projectId)]);
     const seenFiles = new Set([String(spec.fileName || '').toLowerCase()]);
     const out = [];

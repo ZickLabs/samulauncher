@@ -17,6 +17,16 @@
   const contentCache = new Map();
   const worldsCache = new Map();
   const shotCache = new Map();
+  const contentPending = new Map();
+
+  /** Uma requisição por instância; a aba e o prefetch não duplicam a leitura. */
+  function fetchInstanceContent(id) {
+    const key = String(id || '');
+    if (contentPending.has(key)) return contentPending.get(key);
+    const request = Z.api.listInstanceContent(key).finally(() => contentPending.delete(key));
+    contentPending.set(key, request);
+    return request;
+  }
 
   function fmtResolution(inst, settings) {
     const s = inst && inst.settings || {};
@@ -362,6 +372,14 @@
   function contentHtml(inst) {
     const data = contentCache.get(inst.id);
     if (!data) return `<div class="content-loading"><span class="spinner sm"></span> Lendo o conteúdo da instância...</div>`;
+    if (data.error) {
+      return `<div class="empty-state compact">
+        <div class="empty-ico">${icon('alert', 26)}</div>
+        <h2>Não foi possível ler o conteúdo</h2>
+        <p>${esc(data.error)}</p>
+        <button class="btn btn-primary btn-sm" data-act="instance-content-refresh" data-id="${esc(inst.id)}">${icon('refresh', 14)} Tentar novamente</button>
+      </div>`;
+    }
     if (!data.total) {
       return `<div class="empty-state compact">
         <div class="empty-ico">${icon('packageOpen', 26)}</div>
@@ -376,6 +394,7 @@
         ${data.disabledTotal ? `<span class="badge warn">${data.disabledTotal} desativado${data.disabledTotal === 1 ? '' : 's'}</span>` : ''}
       </div>
       <div class="row">
+        <button class="btn btn-ghost btn-sm" data-act="instance-content-refresh" data-id="${esc(inst.id)}" title="Reler a pasta de mods">${icon('refresh', 13)} Atualizar</button>
         <button class="btn btn-ghost btn-sm" data-act="instance-subdir" data-id="${esc(inst.id)}" data-subdir="mods">${icon('folder', 13)} Abrir pasta</button>
         <button class="btn btn-soft btn-sm" data-act="content-browse" data-id="${esc(inst.id)}">${icon('plus', 13)} Adicionar conteúdo</button>
       </div>
@@ -526,7 +545,7 @@
     if (!body) return;
     if (tab === 'content' && !contentCache.has(id)) {
       try {
-        contentCache.set(id, await Z.api.listInstanceContent(id));
+        contentCache.set(id, await fetchInstanceContent(id));
       } catch (err) {
         contentCache.set(id, { mods: [], resourcepacks: [], shaderpacks: [], total: 0, disabledTotal: 0, error: err.message });
       }
@@ -578,6 +597,27 @@
     body.className = 'detail-panel';
     loadTabData(inst, tab, host);
   }
+
+  /**
+   * Chamado quando um download termina: a lista de arquivos em disco mudou.
+   * Sem isso, a aba Conteúdo ficava com o retrato vazio da primeira abertura.
+   */
+  function invalidateInstanceContent(instanceId) {
+    const id = String(instanceId || '');
+    if (!id) return;
+    contentCache.delete(id);
+    if (Z.state.page !== 'instance' || detailInstanceId !== id) return;
+    const inst = findInstance(id);
+    const host = document.querySelector('.page');
+    if (!inst || !host) return;
+    if (detailTab === 'content') {
+      renderTab(inst, host, 'content');
+    } else if (detailTab === 'overview') {
+      const body = host.querySelector('#instance-tab-body');
+      if (body) body.innerHTML = overviewHtml(inst);
+    }
+  }
+  Z.invalidateInstanceContent = invalidateInstanceContent;
 
   Z.registerPage('instances', {
     async render(host) {
@@ -644,6 +684,19 @@
         </div>
         <div class="detail-panel" id="instance-tab-body">${overviewHtml(inst)}</div>`;
       loadTabData(inst, 'overview', host);
+
+      // Prefetch do conteúdo para a aba já abrir com a contagem certa.
+      if (!contentCache.has(inst.id)) {
+        fetchInstanceContent(inst.id).then(data => {
+          contentCache.set(inst.id, data);
+          if (Z.state.page !== 'instance' || detailInstanceId !== inst.id) return;
+          const tab = document.querySelector('.detail-tabs [data-tab="content"]');
+          if (!tab) return;
+          const count = tab.querySelector('.count');
+          if (count) count.textContent = data.total;
+          else if (data.total) tab.insertAdjacentHTML('beforeend', `<span class="count">${data.total}</span>`);
+        }).catch(() => { /* a aba tenta de novo ao ser aberta */ });
+      }
     }
   });
 
@@ -704,6 +757,12 @@
     } catch (err) { Z.toast(err.message || String(err), 'error'); }
   });
   Z.action('content-browse', (data) => Z.navigate('content', { instanceId: data.id }));
+  Z.action('instance-content-refresh', (data, el) => {
+    contentCache.delete(data.id);
+    const inst = findInstance(data.id);
+    const host = (el && el.closest('.page')) || document.querySelector('.page');
+    if (inst && host) renderTab(inst, host, 'content');
+  });
   Z.action('instance-content-toggle', async (data, el) => {
     const enabled = el.getAttribute('data-enabled') === 'true';
     try {

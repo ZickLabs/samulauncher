@@ -8,7 +8,10 @@ const { Client } = require('@xhayper/discord-rpc');
 const DEFAULT_CLIENT_ID = '1581088000228728986';
 const CLIENT_ID = String(process.env.ZICKLAUNCHER_DISCORD_CLIENT_ID || DEFAULT_CLIENT_ID).trim();
 const SITE_URL = 'https://zicklabs.github.io/zick-launcher-site/';
-const GAME_ICON_KEY = 'logo';
+// Nome exibido e imagem grande vêm daqui, não do asset "logo" do portal: o app
+// do Discord tem username de bot antigo ("SamuLauncher") e asset desatualizado.
+const APP_NAME = 'Zick Launcher';
+const ICON_URL = 'https://zicklabs.github.io/zick-launcher-site/assets/img/icon-512.png';
 
 const TAB_LABELS = {
   home: 'No menu inicial',
@@ -66,6 +69,7 @@ class DiscordPresence {
     this.tab = 'home';
     this.game = null;
     this.destroyed = false;
+    this.loggedActivityName = false;
   }
 
   get available() {
@@ -87,6 +91,20 @@ class DiscordPresence {
     try { this.onStatus(this.status()); } catch { /* ignora */ }
   }
 
+  /** Campos comuns a todo estado: nome, ícone e link do site. */
+  baseActivity() {
+    return {
+      // O Discord usa o username do bot como título da atividade; o campo `name`
+      // sobrescreve isso sem depender de renomear o aplicativo no portal.
+      name: APP_NAME,
+      statusDisplayType: 0,
+      largeImageKey: ICON_URL,
+      largeImageUrl: SITE_URL,
+      largeImageText: `${APP_NAME} · launcher de Minecraft`,
+      buttons: [{ label: 'Site do Zick Launcher', url: SITE_URL }]
+    };
+  }
+
   /** Atividade exibida no perfil do Discord. */
   buildActivity() {
     if (this.game && this.game.running) {
@@ -97,28 +115,28 @@ class DiscordPresence {
       if (instance) parts.push(`Instância: ${instance}`);
       if (loader) parts.push(loader);
       return {
+        ...this.baseActivity(),
         details: `Jogando Minecraft ${version}`,
         state: parts.join(' · ') || 'No jogo',
-        startTimestamp: this.game.startedAt || this.startedAt,
-        largeImageKey: GAME_ICON_KEY,
-        largeImageText: 'Zick Launcher',
-        buttons: [{ label: 'Site do Zick Launcher', url: SITE_URL }]
+        startTimestamp: this.game.startedAt || this.startedAt
       };
     }
     return {
+      ...this.baseActivity(),
       details: TAB_LABELS[this.tab] || TAB_LABELS.home,
-      state: 'Zick Launcher — launcher de Minecraft',
-      startTimestamp: this.startedAt,
-      largeImageKey: GAME_ICON_KEY,
-      largeImageText: 'Zick Launcher',
-      buttons: [{ label: 'Conhecer o Zick Launcher', url: SITE_URL }]
+      state: `${APP_NAME} · launcher de Minecraft`,
+      startTimestamp: this.startedAt
     };
   }
 
   async applyActivity() {
     if (!this.connected || !this.client || !this.client.user) return;
     try {
-      await this.client.user.setActivity(this.buildActivity());
+      const activity = await this.client.user.setActivity(this.buildActivity());
+      if (!this.loggedActivityName) {
+        this.loggedActivityName = true;
+        this.log('[discord] atividade publicada como "' + ((activity && activity.name) || '?') + '"');
+      }
     } catch (err) {
       this.log('[discord] falha ao atualizar status: ' + ((err && err.message) || err));
     }
